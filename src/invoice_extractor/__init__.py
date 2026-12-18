@@ -1,0 +1,1 @@
+"""AutoCount invoice extractor."""
