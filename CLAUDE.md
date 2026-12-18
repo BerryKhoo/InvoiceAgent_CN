@@ -1,51 +1,68 @@
-# AutoCount Invoice Extractor
+# Goods Return → AutoCount Return Request
 
-Internal tool: staff upload supplier invoice / credit note PDFs, Claude extracts
-structured data, the system maps supplier item codes to our AutoCount item codes,
-validates everything, staff review flagged lines, and the tool exports an Excel
-file that imports into AutoCount.
+We are a supplier. Our retail customers send us **goods return** PDFs (each customer
+has its own, very different layout). Staff upload them, Claude extracts the data, the
+system maps the customer's items to our AutoCount item codes, checks everything, staff
+review flagged lines, and the tool exports **one AutoCount "Return Request" Excel per
+return**, which staff import into AutoCount.
 
-Pipeline: **Upload PDF → extract (Claude) → map → validate → review → export Excel → import into AutoCount**
+Pipeline: **Upload PDF → extract (Claude) → identify customer → map items → check → review → export Excel**
 
-## Decisions made (see docs/proposal-review.md for the reasoning)
+## Output format (fixed, same for every customer)
 
-- **Option B**: internal web app + Claude API (not chat-based Team plan).
-- Python 3.11+, Streamlit UI, openpyxl, rapidfuzz, pydantic, SQL Server.
-- Model: **Claude Sonnet 5.5 (`claude-sonnet-5-5`) only** for v1. Cost at 300
-  invoices/month is under ~$10. Consider Haiku 5.5 only after measuring on the test set.
-- PDFs are sent directly to Claude as `document` blocks; pdfplumber/PyMuPDF only as backup.
-- Use Claude **structured outputs** (`client.messages.parse(output_format=PydanticModel)`)
-  so the model's reply always matches our schema. Pydantic + our own checks still run after.
+See `src/invoice_extractor/export.py` for the exact cell layout. In short:
+
+| Field | Value |
+|---|---|
+| DocNo | customer's goods return / GRN number from the PDF |
+| Date | today |
+| DebtorCode, BranchCode | **blank**: AutoCount fills them in |
+| Description | `RETURN REQUEST` |
+| CollectBefore | today + 14 days |
+| Lines: ItemCode, UOM, Qty | our item code and UOM from the mapping table; qty as on the PDF |
+
+- No UOM conversion: quantity is copied as is.
+- Cost and totals on the PDF are not exported, but are used to check the extraction.
+
+## Decisions
+
+- Internal web app + Claude API. Python 3.11+, Streamlit, openpyxl, rapidfuzz, pydantic, SQL Server.
+- Model: **Claude Sonnet 5.5 (`claude-sonnet-5-5`) only** for v1. Test Haiku 5.5 later if volume grows.
+- PDFs go to Claude as `document` blocks; reply via **structured outputs**
+  (`client.messages.parse(output_format=ExtractedReturn)`); our checks still run after.
 - No assistant prefill, no `temperature`, no forced `tool_choice` on current models.
+- Customers are matched by **code** (customer product code → our item) or, for one customer,
+  by **name** (item description). Per-customer layout hints go in `customer.layout_notes`.
 
 ## Rules
 
-- **Never write directly to the AutoCount database.** Read-only lookups (items,
-  creditors, UOMs, existing documents) are fine. Data enters AutoCount only via the Excel import.
-- Fuzzy matching only *suggests* a mapping; a human confirms it. Confirmed mappings
-  are saved back to the mapping table.
-- Mapping key is `(supplier_code, supplier_item_code)` → item code + UOM + conversion factor.
-- Every invoice is logged: PDF hash, raw extracted JSON, reviewer edits (who/when), export file.
-- Duplicate check: supplier + supplier invoice number, against our log and AutoCount.
-- Money uses `Decimal`, never float.
-- Secrets (API key, DB password) come from environment / `.env`, never committed.
-- Real invoices in `data/samples/` are git-ignored; never commit them.
+- **Never write to AutoCount's database.** Data enters AutoCount only via the Excel import.
+- Item matching order: our article code on the PDF → mapping by customer code →
+  exact normalised name → fuzzy **suggestion**. A suggestion always needs a human to confirm;
+  confirmations are saved to the mapping table (this is how name matching learns).
+- Every return is logged: PDF hash, raw extraction, reviewer edits (who/when), export file.
+- Duplicate check: customer + document number.
+- Money and quantities use `Decimal`, never float.
+- Secrets come from environment / `.env`, never committed.
+- **This repository is public.** Never commit real customer PDFs, the real mapping lists,
+  or the AutoCount template. `data/samples/` and `data/templates/*.xlsx` are git-ignored.
+  Tests use fictional data only.
 
 ## Layout
 
 ```
 src/invoice_extractor/
-  models.py      pydantic schemas: extracted invoice, mapped lines, validation issues
-  extraction.py  Claude API call: PDF -> ExtractedInvoice
-  mapping.py     supplier item code -> AutoCount item code / UOM
-  validation.py  arithmetic, totals, duplicates, master-data checks
-  export.py      AutoCount Excel import file (openpyxl)
-  db.py          SQL Server: mapping table, processing log, AutoCount read-only lookups
+  models.py      pydantic schemas: ExtractedReturn, MappedLine, Issue, ProcessedReturn
+  extraction.py  Claude API call: PDF -> ExtractedReturn
+  mapping.py     customer item -> our item code / UOM (by code or by name)
+  validation.py  qty × cost, totals, mapping, duplicate checks
+  export.py      AutoCount Return Request Excel (one per return; zip for many)
+  db.py          SQL Server: customers, mapping table, processing log
   config.py      settings from environment
   pipeline.py    runs the steps end to end for one PDF
 app.py           Streamlit UI (upload, review, download)
-sql/schema.sql   our own tables (mapping, log)
-tests/           pytest
+sql/schema.sql   our own tables
+tests/           pytest (fictional data)
 ```
 
 ## Commands
@@ -56,7 +73,8 @@ streamlit run app.py
 pytest
 ```
 
-## Open questions (block parts of the build)
+## Still open
 
-See `docs/proposal-review.md` § Open questions. Key ones: which AutoCount document
-type(s), the exact import template columns, and what "company" means in the samples.
+- Sample PDFs from the other 3 customers, and the mapping list for each customer.
+- Date cell format AutoCount accepts (currently `dd/mm/yyyy`): confirm with a test import.
+- Which customer is matched by name, and its item list.

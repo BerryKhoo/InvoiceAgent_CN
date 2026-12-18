@@ -1,9 +1,9 @@
-# AutoCount Invoice Extractor
+# InvoiceAgent_CN
 
-Upload supplier invoice PDFs, get an Excel file ready to import into AutoCount.
+Upload customers' goods return PDFs, get AutoCount Return Request Excel files ready to import.
 
-**Status:** framework only. Extraction, mapping, checks and export are stubbed with
-clear interfaces; details wait on the open questions in `docs/proposal-review.md`.
+**Status:** framework only. Extraction, mapping, checks and the Excel export are written;
+the database wiring and review screen are not. See `CLAUDE.md` § Still open.
 
 ## Setup
 

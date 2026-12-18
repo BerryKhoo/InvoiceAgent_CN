@@ -1,44 +1,87 @@
-"""Write the AutoCount import Excel file.
+"""Write the AutoCount "Return Request" import file: one Excel per goods return.
 
-BLOCKED on open question 1 and 3 (docs/proposal-review.md): the exact template.
-COLUMNS below is a placeholder; replace it with the real template's headers, or
-better, load the real template from data/templates/ and fill it.
+Layout copied from the template (ImportFormat.xlsx, Sheet1):
+
+    A1   AutoCount Accounting Return Request
+    A3   DocNo          B3  customer's GRN / document number
+    A4   Date           B4  today
+    A5   DebtorCode     B5  blank (AutoCount fills it in)
+    A6   Description    B6  RETURN REQUEST
+    A7   BranchCode     B7  blank (AutoCount fills it in)
+    A8   CollectBefore  B8  today + 14 days
+    A10  ItemCode | UOM | Qty      (header)
+    A11+ one row per line
 """
+import zipfile
+from datetime import date, timedelta
+from decimal import Decimal
 from io import BytesIO
 
 from openpyxl import Workbook
 
-from .models import ProcessedInvoice
+from .models import ProcessedReturn
 
-# Placeholder: one row per line, header fields repeated. Confirm against the real template.
-COLUMNS = [
-    "DocNo", "DocDate", "CreditorCode", "SupplierInvoiceNo", "CurrencyCode",
-    "ItemCode", "Description", "UOM", "Qty", "UnitPrice", "Discount", "TaxCode", "SubTotal",
-]
+TITLE = "AutoCount Accounting Return Request"
+DESCRIPTION = "RETURN REQUEST"
+COLLECT_DAYS = 14
+DATE_FORMAT = "dd/mm/yyyy"  # TODO: confirm with a test import into AutoCount
+FIRST_LINE_ROW = 11
 
 
 class ExportBlocked(Exception):
     pass
 
 
-def build_workbook(invoices: list[ProcessedInvoice]) -> bytes:
-    blocked = [p.file_name for p in invoices if p.has_errors]
-    if blocked:
-        raise ExportBlocked(f"Fix errors first: {', '.join(blocked)}")
+def _qty(q: Decimal) -> int | Decimal:
+    return int(q) if q == q.to_integral_value() else q
+
+
+def build_workbook(doc: ProcessedReturn, today: date | None = None) -> bytes:
+    if doc.has_errors:
+        raise ExportBlocked(f"{doc.file_name}: fix the errors first")
+    today = today or date.today()
+
     wb = Workbook()
     ws = wb.active
-    ws.title = "Import"
-    ws.append(COLUMNS)
-    for p in invoices:
-        inv = p.extracted
-        for ml in p.lines:
-            ws.append([
-                "<<New>>", inv.invoice_date, p.supplier_code, inv.supplier_invoice_no, inv.currency,
-                ml.item_code, ml.source.description, ml.uom, ml.quantity,
-                ml.source.unit_price / ml.uom_factor, ml.source.discount_amount,
-                None,  # TODO: tax code mapping (open question 4)
-                ml.source.line_amount,
-            ])
+    ws.title = "Sheet1"
+    ws["A1"] = TITLE
+    header = [
+        ("DocNo", doc.extracted.document_no),
+        ("Date", today),
+        ("DebtorCode", None),
+        ("Description", DESCRIPTION),
+        ("BranchCode", None),
+        ("CollectBefore", today + timedelta(days=COLLECT_DAYS)),
+    ]
+    for row, (label, value) in enumerate(header, start=3):
+        ws.cell(row=row, column=1, value=label)
+        cell = ws.cell(row=row, column=2, value=value)
+        if isinstance(value, date):
+            cell.number_format = DATE_FORMAT
+
+    for col, label in enumerate(["ItemCode", "UOM", "Qty"], start=1):
+        ws.cell(row=FIRST_LINE_ROW - 1, column=col, value=label)
+    for i, ml in enumerate(doc.lines):
+        r = FIRST_LINE_ROW + i
+        code = ws.cell(row=r, column=1, value=ml.item_code)
+        code.number_format = "@"  # keep codes like "16 025" or "002029" as text
+        ws.cell(row=r, column=2, value=ml.uom)
+        ws.cell(row=r, column=3, value=_qty(ml.quantity))
+
     buf = BytesIO()
     wb.save(buf)
+    return buf.getvalue()
+
+
+def export_file_name(doc: ProcessedReturn) -> str:
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in doc.extracted.document_no)
+    return f"{safe}.xlsx"
+
+
+def build_zip(docs: list[ProcessedReturn], today: date | None = None) -> bytes:
+    """Several returns at once: one Excel each, bundled in a zip."""
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for d in docs:
+            z.writestr(export_file_name(d), build_workbook(d, today))
     return buf.getvalue()

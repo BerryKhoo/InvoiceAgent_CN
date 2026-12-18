@@ -1,52 +1,36 @@
-from dataclasses import dataclass
-from decimal import Decimal as D
+from helpers import REPO, line
 
-from invoice_extractor.mapping import map_line
-from invoice_extractor.models import ExtractedLine, MatchSource
+from invoice_extractor.mapping import Customer, map_line, normalise_name
+from invoice_extractor.models import MatchSource
 
-
-@dataclass
-class Row:
-    supplier_item_code: str
-    supplier_description: str | None
-    item_code: str
-    uom: str
-    uom_factor: D
+BY_CODE = Customer("SAMPLE", "Sample Mart", "code")
+BY_NAME = Customer("OTHER", "Other Mart", "name")
 
 
-class FakeRepo:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def find(self, supplier_code, code):
-        return next((r for r in self.rows if r.supplier_item_code == code), None)
-
-    def entries_for_supplier(self, supplier_code):
-        return self.rows
-
-    def save_confirmed(self, *a):
-        pass
+def test_match_by_customer_code():
+    ml = map_line(line(1, "000111", "anything", "1"), BY_CODE, REPO)
+    assert (ml.match, ml.item_code, ml.uom) == (MatchSource.CODE, "10 001", "BOX")
 
 
-REPO = FakeRepo([Row("A100", "Mineral Water 500ml x 24", "WTR-500", "PCS", D("24"))])
+def test_our_article_code_wins():
+    ml = map_line(line(1, "999", "x", "1", article="10 002"), BY_CODE, REPO)
+    assert (ml.match, ml.item_code, ml.uom) == (MatchSource.CODE, "10 002", "BOX")
 
 
-def line(code, desc):
-    return ExtractedLine(line_no=1, supplier_item_code=code, description=desc,
-                         quantity=D("2"), uom="CTN", unit_price=D("12"), line_amount=D("24"))
+def test_name_customer_ignores_codes_and_matches_spacing_variants():
+    ml = map_line(line(1, "000222", "SAMPLE ORGANIC BROWN RICE1KG*1", "1"), BY_NAME, REPO)
+    assert (ml.match, ml.item_code) == (MatchSource.NAME, "10 001")
 
 
-def test_exact_match_applies_uom_factor():
-    ml = map_line(line("A100", "whatever"), "SUP1", REPO)
-    assert ml.match == MatchSource.EXACT and ml.item_code == "WTR-500"
-    assert ml.quantity == D("48")
+def test_similar_name_is_only_a_suggestion():
+    ml = map_line(line(1, None, "SAMPLE ORGANIC BROWN RICE 1 KG", "1"), BY_NAME, REPO)
+    assert ml.match == MatchSource.SUGGESTED
 
 
-def test_fuzzy_match_is_only_a_suggestion():
-    ml = map_line(line("ZZZ", "Mineral Water 500ml x24"), "SUP1", REPO)
-    assert ml.match == MatchSource.FUZZY
-
-
-def test_no_match():
-    ml = map_line(line("ZZZ", "Office chair"), "SUP1", REPO)
+def test_unknown_item():
+    ml = map_line(line(1, "555", "OFFICE CHAIR", "1"), BY_CODE, REPO)
     assert ml.match == MatchSource.NONE and ml.item_code is None
+
+
+def test_normalise_name():
+    assert normalise_name("Rice1KG*1") == normalise_name("RICE 1KG *1") == "RICE1KG1"

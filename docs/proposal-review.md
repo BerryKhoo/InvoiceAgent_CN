@@ -1,5 +1,18 @@
 # Proposal review: AI Invoice Extraction to Excel for AutoCount
 
+> **Update 18 Dec 2026, after seeing a sample and the template.** The documents are
+> **goods returns from our customers** (we are the supplier), and the output is an
+> **AutoCount Return Request**, not a purchase invoice. Answers so far:
+> 1. Document type: Return Request (one Excel per return). DebtorCode and BranchCode
+>    are left blank; AutoCount fills them in.
+> 2. "Company" = customer. 4 customers, very different PDF layouts. Mapping lists per
+>    customer to come; one customer must be matched by item name.
+> 3. No UOM conversion: quantity is copied as is.
+> 4. Tax, currency and discounts don't apply (the output has only item code, UOM, qty).
+>
+> The review below was written before this, so read "supplier" as "customer" where
+> it talks about mapping, and ignore the creditor / tax points. `CLAUDE.md` is current.
+
 Review of the original proposal (Word document), 18 Dec 2026. The approach and
 Option B are sound; the points below should be settled before or during the build.
 

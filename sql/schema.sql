@@ -1,38 +1,52 @@
 -- Our own tables (APP_DB_URL). Not AutoCount's database.
--- TODO: add company_code to both tables if open question 2 says we have several companies.
 
-CREATE TABLE item_mapping (
-    id                   INT IDENTITY PRIMARY KEY,
-    supplier_code        NVARCHAR(20)  NOT NULL,   -- AutoCount creditor code
-    supplier_item_code   NVARCHAR(50)  NOT NULL,
-    supplier_description NVARCHAR(200) NULL,
-    item_code            NVARCHAR(30)  NOT NULL,   -- AutoCount item code
-    uom                  NVARCHAR(10)  NOT NULL,   -- AutoCount UOM
-    uom_factor           DECIMAL(18,6) NOT NULL DEFAULT 1,  -- supplier qty × factor = our qty
-    active               BIT           NOT NULL DEFAULT 1,
-    confirmed_by         NVARCHAR(100) NULL,
-    confirmed_at         DATETIME2     NULL,
-    CONSTRAINT uq_mapping UNIQUE (supplier_code, supplier_item_code)
+CREATE TABLE customer (
+    customer_key   NVARCHAR(30)  PRIMARY KEY,          -- e.g. TRENDCELL
+    name           NVARCHAR(200) NOT NULL,
+    match_by       NVARCHAR(10)  NOT NULL DEFAULT 'code' CHECK (match_by IN ('code', 'name')),
+    layout_notes   NVARCHAR(MAX) NULL                  -- extraction hints for this customer's PDF layout
 );
 
-CREATE TABLE processed_invoice (
-    id                   INT IDENTITY PRIMARY KEY,
-    pdf_sha256           CHAR(64)      NOT NULL,
-    file_name            NVARCHAR(260) NOT NULL,
-    supplier_code        NVARCHAR(20)  NOT NULL,
-    supplier_invoice_no  NVARCHAR(50)  NOT NULL,
-    doc_type             NVARCHAR(20)  NOT NULL,
-    extracted_json       NVARCHAR(MAX) NOT NULL,   -- raw Claude output
-    final_json           NVARCHAR(MAX) NOT NULL,   -- after reviewer edits
-    processed_by         NVARCHAR(100) NOT NULL,
-    processed_at         DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
-    export_file          NVARCHAR(260) NULL,
-    CONSTRAINT uq_invoice UNIQUE (supplier_code, supplier_invoice_no, doc_type)
+-- Names as printed on PDFs, normalised (upper case, letters and digits only).
+CREATE TABLE customer_alias (
+    customer_key   NVARCHAR(30)  NOT NULL REFERENCES customer(customer_key),
+    alias_key      NVARCHAR(200) NOT NULL,             -- e.g. TRENDCELLSDNBHD
+    PRIMARY KEY (customer_key, alias_key)
+);
+
+CREATE TABLE item_mapping (
+    id                     INT IDENTITY PRIMARY KEY,
+    customer_key           NVARCHAR(30)  NOT NULL REFERENCES customer(customer_key),
+    customer_product_code  NVARCHAR(50)  NULL,         -- NULL for name-matched customers
+    customer_description   NVARCHAR(300) NULL,
+    name_key               NVARCHAR(300) NULL,         -- normalised description, for exact name match
+    item_code              NVARCHAR(30)  NOT NULL,     -- our AutoCount item code
+    uom                    NVARCHAR(10)  NOT NULL,     -- our AutoCount UOM
+    active                 BIT           NOT NULL DEFAULT 1,
+    confirmed_by           NVARCHAR(100) NULL,
+    confirmed_at           DATETIME2     NULL
+);
+CREATE INDEX ix_mapping_code ON item_mapping (customer_key, customer_product_code);
+CREATE INDEX ix_mapping_name ON item_mapping (customer_key, name_key);
+
+CREATE TABLE processed_return (
+    id              INT IDENTITY PRIMARY KEY,
+    pdf_sha256      CHAR(64)      NOT NULL,
+    file_name       NVARCHAR(260) NOT NULL,
+    customer_key    NVARCHAR(30)  NOT NULL REFERENCES customer(customer_key),
+    document_no     NVARCHAR(50)  NOT NULL,
+    branch_name     NVARCHAR(100) NULL,
+    extracted_json  NVARCHAR(MAX) NOT NULL,   -- raw Claude output
+    final_json      NVARCHAR(MAX) NOT NULL,   -- after reviewer edits
+    processed_by    NVARCHAR(100) NOT NULL,
+    processed_at    DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
+    export_file     NVARCHAR(260) NULL,
+    CONSTRAINT uq_return UNIQUE (customer_key, document_no)
 );
 
 CREATE TABLE review_edit (
     id                   INT IDENTITY PRIMARY KEY,
-    processed_invoice_id INT NOT NULL REFERENCES processed_invoice(id),
+    processed_return_id  INT NOT NULL REFERENCES processed_return(id),
     line_no              INT NULL,
     field                NVARCHAR(50)  NOT NULL,
     old_value            NVARCHAR(400) NULL,
