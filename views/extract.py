@@ -126,12 +126,13 @@ for p in st.session_state.processed:
     status = "❌ needs fixing" if errors else "✅ ready"
     with st.expander(f"{status} · {p.source_label} · {ex.customer_name} · {ex.branch_name or ''} · {ex.document_no}",
                      expanded=bool(errors)):
-        c1, c2, c3, c4, c5 = st.columns(5)
+        c1, c2, c3, c4, c5, c6 = st.columns(6)
         c1.metric("Document no.", ex.document_no)
         c2.metric("Customer", p.customer_key or "unknown")
-        c3.metric("Branch code", p.branch_code or "blank")
-        c4.metric("Lines", len(ex.lines))
-        c5.metric("Total qty", f"{sum(l.quantity for l in ex.lines).normalize():f}")
+        c3.metric("Debtor code", p.debtor_code or "blank")
+        c4.metric("Branch code", p.branch_code or "blank")
+        c5.metric("Lines", len(ex.lines))
+        c6.metric("Total qty", f"{sum(l.quantity for l in ex.lines).normalize():f}")
         show_return(p)
         if errors:
             st.caption("Fix the errors above before this return can be exported. "

@@ -5,7 +5,7 @@ Layout copied from the template (ImportFormat.xlsx, Sheet1):
     A1   AutoCount Accounting Return Request
     A3   DocNo          B3  customer's GRN / document number
     A4   Date           B4  today
-    A5   DebtorCode     B5  blank (AutoCount fills it in)
+    A5   DebtorCode     B5  our debtor code (NewCode of the matched branch); blank if not found
     A6   Description    B6  RETURN REQUEST
     A7   BranchCode     B7  our branch code (CUSTOMER Mapping sheet); blank if not found
     A8   CollectBefore  B8  today + 14 days
@@ -48,7 +48,7 @@ def build_workbook(doc: ProcessedReturn, today: date | None = None) -> bytes:
     header = [
         ("DocNo", doc.extracted.document_no),
         ("Date", today),
-        ("DebtorCode", None),
+        ("DebtorCode", doc.debtor_code),   # NewCode of the matched branch; blank if not found
         ("Description", DESCRIPTION),
         ("BranchCode", doc.branch_code),   # from CUSTOMER Mapping; blank if not found
         ("CollectBefore", today + timedelta(days=COLLECT_DAYS)),

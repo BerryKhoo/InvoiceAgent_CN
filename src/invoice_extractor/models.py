@@ -144,6 +144,7 @@ class ProcessedReturn(BaseModel):
 
     customer_key: str | None = None  # our internal key for the customer (see customer table)
     branch_code: str | None = None   # our AutoCount branch code (CUSTOMER Mapping sheet); None = blank
+    debtor_code: str | None = None   # our AutoCount debtor code (NewCode, same row); None = blank
     extracted: ExtractedReturn
     lines: list[MappedLine]
     issues: list[Issue] = []

@@ -26,6 +26,7 @@ ROWS = [
     ("SC 002", "STORECO", "STORECO EASTFIELD", 1234, "E1", "XX 002", "XX 002-001"),
     ("SC 002", "STORECO WELL", "WELL WESTFIELD", "0567", "W1", "XX 002", "XX 002-002"),
     ("OT 003", "OTHERCO", "OTHER EASTFIELD", 1234, "O1", "XX 003", "XX 003-001"),             # same number
+    (None, "STORECO", "STORECO SOUTHFIELD", 2222, None, "XX 009", "XX 002-003"),             # NewCode typo?
 ]
 
 
@@ -53,7 +54,7 @@ def test_branch_key_and_store_number():
 
 
 def test_loads_rows_with_a_branch_code_only(directory):
-    assert len(directory.branches) == 8
+    assert len(directory.branches) == 9
     assert {b.branch_code for b in directory.for_customer(BY_NAME)} == \
            {"XX 001-001", "XX 001-002", "XX 001-003", "XX 001-008", "XX 001-009"}
 
@@ -121,3 +122,33 @@ def test_pipeline_unknown_branch_is_a_warning_only(monkeypatch, directory):
     p = _run(monkeypatch, directory, "NOWHERE")
     assert p.branch_code is None and not p.has_errors
     assert [i.code for i in p.issues] == ["BRANCH_NOT_FOUND"]
+
+
+def test_debtor_code_from_newcode(directory):
+    m = directory.find(BY_NAME, "NORTHGATE")
+    assert (m.debtor_code, m.branch_code, m.debtor_note) == ("XX 001", "XX 001-001", None)
+
+
+def test_debtor_code_falls_back_to_branch_code_prefix(directory):
+    m = directory.find(BY_NAME, "RIVER PARK")              # NewCode empty in the sheet
+    assert (m.debtor_code, m.branch_code) == ("XX 001", "XX 001-003")
+    assert "NewCode is empty" in m.debtor_note
+
+
+def test_debtor_code_mismatch_uses_newcode_and_warns(directory):
+    m = directory.find(BY_STORE, "STORE 2222")
+    assert (m.debtor_code, m.branch_code) == ("XX 009", "XX 002-003")
+    assert "doesn't match" in m.debtor_note
+
+
+def test_no_branch_means_no_debtor(directory):
+    m = directory.find(BY_NAME, "NOWHERE")
+    assert (m.debtor_code, m.branch_code) == (None, None)
+
+
+def test_pipeline_fills_debtor_code_and_warns_on_fallback(monkeypatch, directory):
+    p = _run(monkeypatch, directory, "NORTHGATE")
+    assert p.debtor_code == "XX 001"
+    p = _run(monkeypatch, directory, "RIVER PARK")
+    assert p.debtor_code == "XX 001" and not p.has_errors
+    assert [i.code for i in p.issues] == ["DEBTOR_CODE_CHECK"]
