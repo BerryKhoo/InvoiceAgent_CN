@@ -47,7 +47,7 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
   ItemDesc (Beacon's name as printed) → RCSKU (our code) × **Qty+FocMulti** (free items
   included). Rows sharing a SmartSKU are one carton/bundle, exported as one row per part.
   Optional alternative: a read-only DB login (`BEACON_DB_URL`, docs/beacon-readonly-login.md).
-  Confirmed name matches go in our SQL table `confirmed_match`.
+  Confirmed name matches: not stored yet (comes with review-screen editing).
 
 ## Rules
 
@@ -55,8 +55,13 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 - Item matching order: our article code on the PDF → customer code → exact normalised
   name → fuzzy **suggestion**. A suggestion, or a code that points to more than one item,
   always needs a human to confirm; confirmations are saved (this is how name matching learns).
-- Every return is logged: PDF hash, raw extraction, reviewer edits (who/when), export file.
-- Duplicate check: customer + document number.
+- **Processing log** (`db.py`, SQLite file `LOG_DB_URL`, default `data/invoiceagent.db`):
+  every extracted return (who, when, file, customer, doc no., status, issues, model, tokens,
+  full `ProcessedReturn` JSON so the Excel can be rebuilt) and every download (who, when, how).
+  Users pick their name in the sidebar (`USERS` list in `.env`; no real login yet).
+- Duplicate check: customer + document number. Only an earlier **export** counts (re-extracting
+  is fine), plus the same number earlier in this session or in the same PDF.
+- Technical errors go to a plain text log (`LOG_FILE`, default `data/logs/app.log`, rotating).
 - Money and quantities use `Decimal`, never float.
 - Secrets come from environment / `.env`, never committed.
 - **This repository is public.** Never commit real customer PDFs, the mapping workbook,
@@ -68,7 +73,7 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 ```
 src/invoice_extractor/
   models.py      pydantic schemas: ExtractedReturn, MappedLine, Issue, ProcessedReturn
-  extraction.py  Claude API call: PDF -> ExtractedReturn
+  extraction.py  Claude API call: PDF -> all returns in it + token usage
   customers.py   the 4 customers: aliases, match method, mapping columns, layout notes
   mapping.py     customer item -> our item code (by code or by name)
   mapping_excel.py  loads the product mapping workbook
@@ -76,11 +81,14 @@ src/invoice_extractor/
   services.py    builds the mapping from settings
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)
-  db.py          SQL Server: processing log, confirmed name matches
+  db.py          processing log (SQLite by default): processed returns + exports
+  logging_setup.py  plain text error log
+  webapp.py      shared Streamlit helpers: setup checks, cached mapping/log, name picker
   config.py      settings from environment
   pipeline.py    runs the steps end to end for one PDF
-app.py           Streamlit UI (upload, review, download)
-sql/schema.sql   our own tables
+app.py           Streamlit entry: sidebar name picker + page navigation
+views/extract.py upload, extract, check, download (logged)
+views/history.py search the log, view a past return, download again, export the list
 tests/           pytest (fictional data)
 ```
 
@@ -94,6 +102,6 @@ pytest
 
 ## Still open
 
-- First real run through the Claude API with the 4 sample PDFs (needs an API key).
 - Date cell format AutoCount accepts (currently `dd/mm/yyyy`): confirm with a test import.
 - Review screen editing, and saving confirmed matches.
+- Proper login (company sign-in) to replace the name picker.

@@ -2,8 +2,8 @@
 
 Upload customers' goods return PDFs, get AutoCount Return Request Excel files ready to import.
 
-**Status:** framework only. Extraction, mapping, checks and the Excel export are written;
-the database wiring and review screen are not. See `CLAUDE.md` § Still open.
+**Status:** working: upload, extraction, checks, Excel export, processing log and History page.
+Not yet: editing flagged lines, proper login. See `CLAUDE.md` § Still open.
 
 ## Setup
 

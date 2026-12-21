@@ -13,18 +13,19 @@ from .validation import check_duplicate, check_extraction, check_mapping
 @dataclass
 class Services:
     mapping: MappingRepository
-    is_duplicate: Callable[[str, str], bool]            # (customer_key, document_no), earlier files
+    is_duplicate: Callable[[str, str], str | None]      # (customer_key, document_no) -> reason, or None
     identify_customer: Callable[[str], Customer | None] = identify_customer
 
 
 def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> list[ProcessedReturn]:
     sha = hashlib.sha256(pdf_bytes).hexdigest()
-    extracted = extraction.extract_returns(pdf_bytes)
+    got = extraction.extract_returns(pdf_bytes)
     results: list[ProcessedReturn] = []
-    for n, ex in enumerate(extracted, start=1):
+    for n, ex in enumerate(got.returns, start=1):
         result = _process_one(ex, svc, already=results)
         result.pdf_sha256, result.file_name = sha, file_name
-        result.doc_index, result.docs_in_file = n, len(extracted)
+        result.doc_index, result.docs_in_file = n, len(got.returns)
+        result.model, result.input_tokens, result.output_tokens = got.model, got.input_tokens, got.output_tokens
         results.append(result)
     return results
 
@@ -40,9 +41,10 @@ def _process_one(ex: ExtractedReturn, svc: Services, already: list[ProcessedRetu
         lines = map_lines(ex.lines, customer, svc.mapping)
         issues += check_mapping(lines)
 
-        def seen(key: str, doc_no: str) -> bool:   # earlier files, or earlier in this same PDF
-            return svc.is_duplicate(key, doc_no) or any(
-                r.customer_key == key and r.extracted.document_no == doc_no for r in already)
+        def seen(key: str, doc_no: str) -> str | None:   # earlier files/days, or earlier in this PDF
+            if any(r.customer_key == key and r.extracted.document_no == doc_no for r in already):
+                return "appears twice in this PDF"
+            return svc.is_duplicate(key, doc_no)
         issues += check_duplicate(customer.key, ex.document_no, seen)
 
     return ProcessedReturn(pdf_sha256="", file_name="", customer_key=customer.key if customer else None,

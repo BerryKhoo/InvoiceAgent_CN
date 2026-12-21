@@ -64,8 +64,10 @@ def _suggestion_text(ml: MappedLine) -> str:
 
 
 def check_duplicate(customer_key: str | None, document_no: str,
-                    is_duplicate: Callable[[str, str], bool]) -> list[Issue]:
-    if customer_key and is_duplicate(customer_key, document_no):
+                    seen_before: Callable[[str, str], str | None]) -> list[Issue]:
+    """seen_before returns why it's a duplicate (e.g. 'exported on 21/12/2026 by Ali'), or None."""
+    reason = seen_before(customer_key, document_no) if customer_key else None
+    if reason:
         return [Issue(severity=Severity.ERROR, code="DUPLICATE",
-                      message=f"Return {document_no} was already processed")]
+                      message=f"Return {document_no} {reason}")]
     return []

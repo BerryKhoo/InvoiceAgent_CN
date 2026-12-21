@@ -1,5 +1,6 @@
 """PDF -> ExtractedReturn using the Claude API with structured outputs."""
 import base64
+from dataclasses import dataclass
 from pathlib import Path
 
 import anthropic
@@ -56,8 +57,16 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
-def extract_returns(pdf_bytes: bytes) -> list[ExtractedReturn]:
-    """All goods returns in one PDF (usually one, sometimes several)."""
+@dataclass
+class ExtractionResult:
+    returns: list[ExtractedReturn]
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+def extract_returns(pdf_bytes: bytes) -> ExtractionResult:
+    """All goods returns in one PDF (usually one, sometimes several), plus token usage."""
     pdf_b64 = base64.standard_b64encode(pdf_bytes).decode("utf-8")
     try:
         response = _get_client().messages.parse(
@@ -90,8 +99,10 @@ def extract_returns(pdf_bytes: bytes) -> list[ExtractedReturn]:
         raise ExtractionError("Claude's reply did not match the expected format.")
     if not response.parsed_output.returns:
         raise ExtractionError("No goods return found in this PDF.")
-    return response.parsed_output.returns
+    return ExtractionResult(returns=response.parsed_output.returns, model=response.model,
+                            input_tokens=response.usage.input_tokens,
+                            output_tokens=response.usage.output_tokens)
 
 
-def extract_returns_file(path: str | Path) -> list[ExtractedReturn]:
+def extract_returns_file(path: str | Path) -> ExtractionResult:
     return extract_returns(Path(path).read_bytes())

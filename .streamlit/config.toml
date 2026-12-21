@@ -5,3 +5,7 @@ gatherUsageStats = false
 [server]
 # Largest PDF upload, in MB.
 maxUploadSize = 50
+
+[client]
+# Hide developer options (Deploy, Rerun settings) from users.
+toolbarMode = "minimal"

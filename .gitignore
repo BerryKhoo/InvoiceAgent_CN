@@ -11,3 +11,7 @@ data/samples/*
 data/templates/*.xlsx
 data/*.xlsx
 data/*.csv
+# Processing log and error log stay on the machine
+data/*.db
+data/*.db-journal
+data/logs/

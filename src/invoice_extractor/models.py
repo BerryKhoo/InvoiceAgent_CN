@@ -134,6 +134,9 @@ class ProcessedReturn(BaseModel):
     file_name: str
     doc_index: int = 1               # position of this return in its PDF
     docs_in_file: int = 1            # how many returns the PDF held
+    model: str | None = None         # Claude model that read the PDF
+    input_tokens: int = 0            # token usage for the whole PDF (shared by its returns)
+    output_tokens: int = 0
 
     @property
     def source_label(self) -> str:
