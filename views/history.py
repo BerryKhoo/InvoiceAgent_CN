@@ -12,12 +12,15 @@ from invoice_extractor.webapp import get_users
 
 st.title("History")
 
+user = st.session_state.get("user")
+if not user:   # the log holds customer and staff data: signed-in users only
+    st.info("👈 Type your username in the sidebar to see the history.")
+    st.stop()
+
 plog = get_log()
 names = {u.username: u.display_name for u in get_users().list()}
 def shown(username):
     return names.get(username, username)
-
-user = st.session_state.get("user")
 
 # ---------- filters ----------
 
