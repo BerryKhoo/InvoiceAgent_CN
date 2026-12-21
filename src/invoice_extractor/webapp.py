@@ -1,4 +1,4 @@
-"""Shared pieces for the Streamlit pages: settings checks, cached resources, the user name."""
+"""Shared pieces for the Streamlit pages: settings checks, cached resources, the user login."""
 import os
 from pathlib import Path
 
@@ -9,6 +9,7 @@ from .db import ProcessingLog
 from .logging_setup import get_logger
 from .models import ProcessedReturn, Severity
 from .services import build_mapping
+from .users import UserStore, normalise_username
 
 log = get_logger(settings.log_file)
 
@@ -44,17 +45,39 @@ def get_log() -> ProcessingLog:
     return ProcessingLog(settings.log_db_url)
 
 
-def user_picker() -> str | None:
-    """'Your name' in the sidebar; kept for the whole browser session."""
+@st.cache_resource
+def get_users() -> UserStore:
+    return UserStore(get_log().engine)
+
+
+def user_login() -> str | None:
+    """'Username' in the sidebar. Only users created by the admin (scripts/manage_users.py) get in.
+
+    Sets st.session_state.user (the username, written to the log) and .user_display.
+    """
+    store = get_users()
+    user = None
     with st.sidebar:
-        if settings.users:
-            name = st.selectbox("Your name", list(settings.users), index=None,
-                                placeholder="Choose your name", key="user_choice")
+        if store.count() == 0:
+            st.warning("No users have been set up yet. Admin: run "
+                       "`python scripts/manage_users.py add <username> \"<Name>\"`.")
         else:
-            name = (st.text_input("Your name", placeholder="Type your name", key="user_typed") or "").strip()
-        if not name:
-            st.warning("Please " + ("choose" if settings.users else "type") + " your name to start.")
-    st.session_state.user = name or None
+            typed = normalise_username(st.text_input("Username", placeholder="Type your username", key="user_typed"))
+            if not typed:
+                st.warning("Please type your username to start.")
+            elif st.session_state.get("login_for") == typed:      # already checked this session
+                user = st.session_state.login_user
+            else:
+                user = store.login(typed)
+                if user:
+                    st.session_state.login_for, st.session_state.login_user = typed, user
+                    log.info("Login %s", user.username)
+                else:
+                    st.error(f"Username '{typed}' was not found or is disabled. Ask the admin to set it up.")
+            if user:
+                st.caption(f"Signed in as **{user.display_name}**")
+    st.session_state.user = user.username if user else None
+    st.session_state.user_display = user.display_name if user else None
     return st.session_state.user
 
 

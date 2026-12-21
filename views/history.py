@@ -97,4 +97,4 @@ if sel:
                        f"by {row.last_exported_by}. Download again only if the AutoCount import failed.")
         st.download_button("Download Excel again", build_workbook(p), file_name=export_file_name(p),
                            on_click=record, disabled=not user,
-                           help=None if user else "Enter your name in the sidebar first.")
+                           help=None if user else "Type your username in the sidebar first.")

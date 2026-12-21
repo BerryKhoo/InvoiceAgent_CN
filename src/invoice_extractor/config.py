@@ -16,8 +16,6 @@ class Settings:
     log_db_url: str = os.getenv("LOG_DB_URL", "sqlite:///data/invoiceagent.db")
     # Technical error log (plain text, rotates at 5 MB).
     log_file: str = os.getenv("LOG_FILE", "data/logs/app.log")
-    # Names for the "Your name" picker, comma separated. Empty = type your name.
-    users: tuple[str, ...] = tuple(u.strip() for u in os.getenv("USERS", "").split(",") if u.strip())
     mapping_xlsx: str | None = os.getenv("MAPPING_XLSX")  # product mapping workbook
     # Beacon Mart item list from Excel (Beacon_Mart_Maintenance.xlsx, sheet ProductKIT).
     beacon_xlsx: str | None = os.getenv("BEACON_XLSX")

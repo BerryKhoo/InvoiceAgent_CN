@@ -58,7 +58,12 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 - **Processing log** (`db.py`, SQLite file `LOG_DB_URL`, default `data/invoiceagent.db`):
   every extracted return (who, when, file, customer, doc no., status, issues, model, tokens,
   full `ProcessedReturn` JSON so the Excel can be rebuilt) and every download (who, when, how).
-  Users pick their name in the sidebar (`USERS` list in `.env`; no real login yet).
+  Users type their **username** in the sidebar; only users the admin created get in.
+- **Users** (`users.py`, table `app_user` in the same database): username (lower case, never
+  renamed: it is the key in the log), display name, role user|admin, active, last login.
+  Managed with `scripts/manage_users.py` (add / list / disable / enable / rename / role);
+  a future admin page should call the same `UserStore` methods. No passwords yet
+  (`password_hash` column reserved).
 - Duplicate check: customer + document number. Only an earlier **export** counts (re-extracting
   is fine), plus the same number earlier in this session or in the same PDF.
 - Technical errors go to a plain text log (`LOG_FILE`, default `data/logs/app.log`, rotating).
@@ -82,11 +87,13 @@ src/invoice_extractor/
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)
   db.py          processing log (SQLite by default): processed returns + exports
+  users.py       app users (admin-created), UserStore used by the script and the login
   logging_setup.py  plain text error log
-  webapp.py      shared Streamlit helpers: setup checks, cached mapping/log, name picker
+  webapp.py      shared Streamlit helpers: setup checks, cached mapping/log/users, username login
   config.py      settings from environment
   pipeline.py    runs the steps end to end for one PDF
-app.py           Streamlit entry: sidebar name picker + page navigation
+app.py           Streamlit entry: sidebar username login + page navigation
+scripts/manage_users.py  admin: create and manage users
 views/extract.py upload, extract, check, download (logged)
 views/history.py search the log, view a past return, download again, export the list
 tests/           pytest (fictional data)
@@ -96,6 +103,7 @@ tests/           pytest (fictional data)
 
 ```
 pip install -e ".[dev]"
+python scripts/manage_users.py add <username> "<Name>" [--admin]
 streamlit run app.py
 pytest
 ```
@@ -104,4 +112,4 @@ pytest
 
 - Date cell format AutoCount accepts (currently `dd/mm/yyyy`): confirm with a test import.
 - Review screen editing, and saving confirmed matches.
-- Proper login (company sign-in) to replace the name picker.
+- Admin page (add/disable users in the app) and passwords or company sign-in.

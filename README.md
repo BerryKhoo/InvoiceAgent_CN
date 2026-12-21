@@ -3,7 +3,7 @@
 Upload customers' goods return PDFs, get AutoCount Return Request Excel files ready to import.
 
 **Status:** working: upload, extraction, checks, Excel export, processing log and History page.
-Not yet: editing flagged lines, proper login. See `CLAUDE.md` § Still open.
+Users are created by the admin with `scripts/manage_users.py`. Not yet: editing flagged lines, admin page, passwords. See `CLAUDE.md` § Still open.
 
 ## Setup
 

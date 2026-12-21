@@ -57,7 +57,7 @@ services = Services(mapping=mapping, is_duplicate=seen_before)
 # ---------- upload and extract ----------
 
 if not user:
-    st.info("👈 Enter your name in the sidebar first: every extraction and download is logged under it.")
+    st.info("👈 Type your username in the sidebar first: every extraction and download is logged under it.")
 
 uploads = st.file_uploader("Upload goods return PDFs", type="pdf", accept_multiple_files=True)
 
