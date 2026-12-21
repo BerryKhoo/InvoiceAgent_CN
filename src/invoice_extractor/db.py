@@ -9,7 +9,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import (Column, DateTime, ForeignKey, Integer, MetaData, String, Table, Text,
-                        create_engine, func, insert, select)
+                        create_engine, func, insert, inspect, select)
+from sqlalchemy import text as sql_text
 from sqlalchemy.engine import Engine
 
 from .models import ProcessedReturn
@@ -28,6 +29,7 @@ processed_return = Table(
     Column("customer_key", String(30)),
     Column("customer_name", String(200)),
     Column("branch_name", String(200)),
+    Column("branch_code", String(30)),
     Column("document_no", String(60), nullable=False, index=True),
     Column("line_count", Integer, nullable=False),
     Column("total_qty", String(30)),
@@ -57,6 +59,7 @@ class HistoryRow:
     file_name: str
     customer_key: str | None
     branch_name: str | None
+    branch_code: str | None
     document_no: str
     line_count: int
     total_qty: str | None
@@ -75,6 +78,16 @@ class ProcessingLog:
         else:
             self.engine = create_engine(url, pool_pre_ping=True)
         metadata.create_all(self.engine)
+        self._add_missing_columns()
+
+    def _add_missing_columns(self) -> None:
+        """Columns added after a database was first created (create_all only makes new tables)."""
+        existing = {c["name"] for c in inspect(self.engine).get_columns("processed_return")}
+        with self.engine.begin() as c:
+            for col in processed_return.columns:
+                if col.name not in existing and col.nullable:
+                    c.execute(sql_text(f'ALTER TABLE processed_return ADD COLUMN {col.name} '
+                                   f'{col.type.compile(self.engine.dialect)}'))
 
     # ---- writing ----
 
@@ -85,7 +98,7 @@ class ProcessingLog:
                 file_name=p.file_name, pdf_sha256=p.pdf_sha256,
                 doc_index=p.doc_index, docs_in_file=p.docs_in_file,
                 customer_key=p.customer_key, customer_name=p.extracted.customer_name,
-                branch_name=p.extracted.branch_name, document_no=p.extracted.document_no,
+                branch_name=p.extracted.branch_name, branch_code=p.branch_code, document_no=p.extracted.document_no,
                 line_count=len(p.extracted.lines),
                 total_qty=f"{sum(l.quantity for l in p.extracted.lines).normalize():f}",
                 status="needs_fixing" if p.has_errors else "ready",
@@ -129,7 +142,7 @@ class ProcessingLog:
                 .group_by(export_event.c.processed_return_id).subquery())
         pr = processed_return.c
         q = (select(pr.id, pr.processed_at, pr.processed_by, pr.file_name, pr.customer_key,
-                    pr.branch_name, pr.document_no, pr.line_count, pr.total_qty, pr.status, pr.model,
+                    pr.branch_name, pr.branch_code, pr.document_no, pr.line_count, pr.total_qty, pr.status, pr.model,
                     func.coalesce(last.c.exports, 0).label("exports"), last.c.last_at)
              .outerjoin(last, last.c.processed_return_id == pr.id)
              .order_by(pr.processed_at.desc()).limit(limit))
@@ -145,12 +158,14 @@ class ProcessingLog:
             q = q.where(pr.status == status)
         if text:
             like = f"%{text}%"
-            q = q.where(pr.document_no.ilike(like) | pr.file_name.ilike(like) | pr.branch_name.ilike(like))
+            q = q.where(pr.document_no.ilike(like) | pr.file_name.ilike(like) | pr.branch_name.ilike(like)
+                       | pr.branch_code.ilike(like))
         with self.engine.connect() as c:
             rows = c.execute(q).all()
             by = self._last_exporters([r.id for r in rows if r.exports], c)
         return [HistoryRow(id=r.id, processed_at=r.processed_at, processed_by=r.processed_by,
                            file_name=r.file_name, customer_key=r.customer_key, branch_name=r.branch_name,
+                           branch_code=r.branch_code,
                            document_no=r.document_no, line_count=r.line_count, total_qty=r.total_qty,
                            status=r.status, model=r.model, exports=r.exports, last_exported_at=r.last_at,
                            last_exported_by=by.get(r.id)) for r in rows]

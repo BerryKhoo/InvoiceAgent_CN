@@ -143,6 +143,7 @@ class ProcessedReturn(BaseModel):
         return self.file_name if self.docs_in_file == 1 else f"{self.file_name} ({self.doc_index} of {self.docs_in_file})"
 
     customer_key: str | None = None  # our internal key for the customer (see customer table)
+    branch_code: str | None = None   # our AutoCount branch code (CUSTOMER Mapping sheet); None = blank
     extracted: ExtractedReturn
     lines: list[MappedLine]
     issues: list[Issue] = []

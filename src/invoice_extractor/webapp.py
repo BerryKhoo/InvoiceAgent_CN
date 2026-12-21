@@ -8,7 +8,7 @@ from .config import settings
 from .db import ProcessingLog
 from .logging_setup import get_logger
 from .models import ProcessedReturn, Severity
-from .services import build_mapping
+from .services import build_branches, build_mapping
 from .users import UserStore, normalise_username
 
 log = get_logger(settings.log_file)
@@ -38,6 +38,15 @@ def _mapping(mapping_mtime: float, beacon_mtime: float):
 
 def get_mapping():
     return _mapping(_mtime(settings.mapping_xlsx), _mtime(settings.beacon_xlsx))
+
+
+@st.cache_resource(show_spinner="Loading the branch list…")
+def _branches(mapping_mtime: float):
+    return build_branches()
+
+
+def get_branches():
+    return _branches(_mtime(settings.mapping_xlsx))
 
 
 @st.cache_resource

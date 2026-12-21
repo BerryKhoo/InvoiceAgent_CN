@@ -30,7 +30,7 @@ customer = c2.selectbox("Customer", [None] + [c.key for c in CUSTOMERS], format_
 person = c3.selectbox("Processed by", [None] + plog.users(), format_func=lambda u: shown(u) if u else "Everyone")
 status = c4.selectbox("Status", [None, "ready", "needs_fixing"],
                       format_func=lambda s: {None: "All", "ready": "✅ Ready", "needs_fixing": "❌ Needs fixing"}[s])
-text = c5.text_input("Search document no., file or branch").strip() or None
+text = c5.text_input("Search document no., file, branch or branch code").strip() or None
 
 date_from, date_to = (dates if isinstance(dates, tuple) and len(dates) == 2 else (dates[0], dates[0]) if dates
                       else (None, None))
@@ -42,6 +42,7 @@ table = [{
     "By": shown(r.processed_by),
     "Customer": r.customer_key or "",
     "Branch": r.branch_name or "",
+    "Branch code": r.branch_code or "",
     "Document no.": r.document_no,
     "Lines": r.line_count,
     "Total qty": r.total_qty or "",
@@ -84,7 +85,8 @@ if sel:
         st.warning("This record could not be read.")
         st.stop()
     p, meta = found
-    st.subheader(f"{p.extracted.document_no} · {p.extracted.customer_name} · {p.extracted.branch_name or ''}")
+    st.subheader(f"{p.extracted.document_no} · {p.extracted.customer_name} · {p.extracted.branch_name or ''}"
+                 f"{' (' + p.branch_code + ')' if p.branch_code else ''}")
     st.caption(f"From {p.source_label}, processed {row.processed_at:%d/%m/%Y %H:%M} by {shown(row.processed_by)}"
                f" · model {meta['model'] or '?'} · {meta['input_tokens'] or 0} in / {meta['output_tokens'] or 0}"
                f" out tokens for the whole PDF")

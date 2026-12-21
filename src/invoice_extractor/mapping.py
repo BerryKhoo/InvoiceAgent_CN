@@ -32,6 +32,9 @@ class Customer:
     code_column: str | None = None    # mapping workbook column with the customer's codes
     name_columns: list[str] = field(default_factory=list)  # columns with the customer's descriptions
     layout_notes: str | None = None   # extraction hints for this customer's PDF layout
+    # Branch code lookup in the "CUSTOMER Mapping" sheet (see branches.py)
+    branch_groups: list[str] = field(default_factory=list)   # values in its Group column
+    branch_match_by: Literal["store_code", "name"] | None = None   # None = leave BranchCode blank
 
 
 @dataclass(frozen=True)

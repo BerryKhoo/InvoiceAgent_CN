@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import extraction
+from .branches import BranchDirectory
 from .customers import identify_customer
 from .mapping import Customer, MappingRepository, map_lines
 from .models import ExtractedReturn, Issue, ProcessedReturn, Severity
-from .validation import check_duplicate, check_extraction, check_mapping
+from .validation import check_branch, check_duplicate, check_extraction, check_mapping
 
 
 @dataclass
@@ -15,6 +16,7 @@ class Services:
     mapping: MappingRepository
     is_duplicate: Callable[[str, str], str | None]      # (customer_key, document_no) -> reason, or None
     identify_customer: Callable[[str], Customer | None] = identify_customer
+    branches: BranchDirectory | None = None             # None = BranchCode always blank
 
 
 def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> list[ProcessedReturn]:
@@ -33,6 +35,7 @@ def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> list[Process
 def _process_one(ex: ExtractedReturn, svc: Services, already: list[ProcessedReturn]) -> ProcessedReturn:
     customer = svc.identify_customer(ex.customer_name)
     issues = check_extraction(ex)
+    branch_code = None
     if customer is None:
         lines = []
         issues.append(Issue(severity=Severity.ERROR, code="CUSTOMER_UNKNOWN",
@@ -47,5 +50,10 @@ def _process_one(ex: ExtractedReturn, svc: Services, already: list[ProcessedRetu
             return svc.is_duplicate(key, doc_no)
         issues += check_duplicate(customer.key, ex.document_no, seen)
 
+        if svc.branches is not None:
+            found = svc.branches.find(customer, ex.branch_name)
+            branch_code = found.branch_code
+            issues += check_branch(found)
+
     return ProcessedReturn(pdf_sha256="", file_name="", customer_key=customer.key if customer else None,
-                           extracted=ex, lines=lines, issues=issues)
+                           branch_code=branch_code, extracted=ex, lines=lines, issues=issues)

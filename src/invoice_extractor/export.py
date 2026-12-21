@@ -7,7 +7,7 @@ Layout copied from the template (ImportFormat.xlsx, Sheet1):
     A4   Date           B4  today
     A5   DebtorCode     B5  blank (AutoCount fills it in)
     A6   Description    B6  RETURN REQUEST
-    A7   BranchCode     B7  blank (AutoCount fills it in)
+    A7   BranchCode     B7  our branch code (CUSTOMER Mapping sheet); blank if not found
     A8   CollectBefore  B8  today + 14 days
     A10  ItemCode | UOM | Qty      (header)
     A11+ one row per line (UOM left blank for now)
@@ -50,7 +50,7 @@ def build_workbook(doc: ProcessedReturn, today: date | None = None) -> bytes:
         ("Date", today),
         ("DebtorCode", None),
         ("Description", DESCRIPTION),
-        ("BranchCode", None),
+        ("BranchCode", doc.branch_code),   # from CUSTOMER Mapping; blank if not found
         ("CollectBefore", today + timedelta(days=COLLECT_DAYS)),
     ]
     for row, (label, value) in enumerate(header, start=3):

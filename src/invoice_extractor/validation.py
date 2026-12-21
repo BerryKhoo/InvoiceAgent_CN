@@ -71,3 +71,11 @@ def check_duplicate(customer_key: str | None, document_no: str,
         return [Issue(severity=Severity.ERROR, code="DUPLICATE",
                       message=f"Return {document_no} {reason}")]
     return []
+
+
+def check_branch(found) -> list[Issue]:
+    """No branch code found: a warning only. BranchCode stays blank and AutoCount fills it in."""
+    if found.branch_code or not found.problem:
+        return []
+    return [Issue(severity=Severity.WARNING, code="BRANCH_NOT_FOUND",
+                  message=f"{found.problem}. BranchCode left blank.")]

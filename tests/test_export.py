@@ -36,3 +36,11 @@ def test_errors_block_export():
     p = processed([Issue(severity=Severity.ERROR, code="X", message="x")])
     with pytest.raises(ExportBlocked):
         build_workbook(p)
+
+
+def test_branch_code_filled_when_found():
+    p = processed()
+    p.branch_code = "XX 001-002"
+    ws = load_workbook(BytesIO(build_workbook(p, today=date(2026, 12, 18)))).active
+    assert ws["B7"].value == "XX 001-002"
+    assert ws["B5"].value is None              # DebtorCode still left to AutoCount

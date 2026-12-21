@@ -19,7 +19,8 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 |---|---|
 | DocNo | customer's goods return / GRN number from the PDF |
 | Date | today |
-| DebtorCode, BranchCode | **blank**: AutoCount fills them in |
+| DebtorCode | **blank**: AutoCount fills it in |
+| BranchCode | our branch code from the "CUSTOMER Mapping" sheet; **blank** if not found (warning only) |
 | Description | `RETURN REQUEST` |
 | CollectBefore | today + 14 days |
 | Lines: ItemCode, UOM, Qty | our item code from the mapping; **UOM blank for now**; qty as on the PDF (× kit multiplier for cartons/bundles) |
@@ -48,6 +49,13 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
   included). Rows sharing a SmartSKU are one carton/bundle, exported as one row per part.
   Optional alternative: a read-only DB login (`BEACON_DB_URL`, docs/beacon-readonly-login.md).
   Confirmed name matches: not stored yet (comes with review-screen editing).
+- **Branch codes** (`branches.py`): sheet **"CUSTOMER Mapping"** of the same `MAPPING_XLSX`
+  (header row 1; columns Group, BO Alternative Code, StoreCode, Branch Code). Each customer
+  lists its `branch_groups` and `branch_match_by`: AEON by the store number in "Received From"
+  (only AEON/WELLNESS rows: numbers repeat across customers); Trendcell and TFP by the branch
+  part of the printed name (after ')' or '@', spaces/punctuation ignored); Beacon Mart none.
+  Only an exact, unambiguous match fills BranchCode; otherwise blank + BRANCH_NOT_FOUND warning
+  naming the closest store. Never fill a fuzzy guess. DebtorCode stays blank for now.
 
 ## Rules
 
@@ -83,7 +91,8 @@ src/invoice_extractor/
   mapping.py     customer item -> our item code (by code or by name)
   mapping_excel.py  loads the product mapping workbook
   name_lists.py  optional: name list from a read-only database
-  services.py    builds the mapping from settings
+  branches.py    customer's store -> our branch code (CUSTOMER Mapping sheet)
+  services.py    builds the mapping and branch list from settings
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)
   db.py          processing log (SQLite by default): processed returns + exports

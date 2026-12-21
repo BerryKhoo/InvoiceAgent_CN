@@ -9,7 +9,7 @@ from invoice_extractor.export import build_workbook, build_zip, export_file_name
 from invoice_extractor.extraction import ExtractionError
 from invoice_extractor.models import Severity
 from invoice_extractor.pipeline import Services, process_pdf
-from invoice_extractor.webapp import get_log, get_mapping, log, setup_problems, show_return
+from invoice_extractor.webapp import get_branches, get_log, get_mapping, log, setup_problems, show_return
 
 st.title("Goods Return → RC Return Request")
 
@@ -51,7 +51,14 @@ def record_export(ids: list[int], how: str) -> None:
         log.exception("Recording export failed for %s", ids)
 
 
-services = Services(mapping=mapping, is_duplicate=seen_before)
+try:
+    branches = get_branches()
+except Exception as e:  # BranchCode stays blank, everything else still works
+    log.exception("Loading the CUSTOMER Mapping sheet failed")
+    st.warning(f"Couldn't load branch codes, so BranchCode will be left blank: {e}")
+    branches = None
+
+services = Services(mapping=mapping, is_duplicate=seen_before, branches=branches)
 
 
 # ---------- upload and extract ----------
@@ -119,11 +126,12 @@ for p in st.session_state.processed:
     status = "❌ needs fixing" if errors else "✅ ready"
     with st.expander(f"{status} · {p.source_label} · {ex.customer_name} · {ex.branch_name or ''} · {ex.document_no}",
                      expanded=bool(errors)):
-        c1, c2, c3, c4 = st.columns(4)
+        c1, c2, c3, c4, c5 = st.columns(5)
         c1.metric("Document no.", ex.document_no)
         c2.metric("Customer", p.customer_key or "unknown")
-        c3.metric("Lines", len(ex.lines))
-        c4.metric("Total qty", f"{sum(l.quantity for l in ex.lines).normalize():f}")
+        c3.metric("Branch code", p.branch_code or "blank")
+        c4.metric("Lines", len(ex.lines))
+        c5.metric("Total qty", f"{sum(l.quantity for l in ex.lines).normalize():f}")
         show_return(p)
         if errors:
             st.caption("Fix the errors above before this return can be exported. "

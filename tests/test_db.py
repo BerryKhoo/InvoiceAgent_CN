@@ -54,3 +54,23 @@ def test_search_filters(tmp_path):
     assert len(lg.search(date_from=date.today(), date_to=date.today())) == 2
     assert lg.search(date_to=date(2000, 1, 1)) == []
     assert lg.users() == ["Ali", "Mei"]
+
+
+def test_old_database_gets_new_columns(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)    # a log created before branch_code existed
+    con.execute("CREATE TABLE processed_return (id INTEGER PRIMARY KEY, processed_at DATETIME NOT NULL, "
+                "processed_by VARCHAR(100) NOT NULL, file_name VARCHAR(260) NOT NULL, pdf_sha256 VARCHAR(64) NOT NULL, "
+                "doc_index INTEGER NOT NULL, docs_in_file INTEGER NOT NULL, customer_key VARCHAR(30), "
+                "customer_name VARCHAR(200), branch_name VARCHAR(200), document_no VARCHAR(60) NOT NULL, "
+                "line_count INTEGER NOT NULL, total_qty VARCHAR(30), status VARCHAR(20) NOT NULL, issues TEXT, "
+                "model VARCHAR(60), input_tokens INTEGER, output_tokens INTEGER, data_json TEXT NOT NULL)")
+    con.commit()
+    con.close()
+    lg = ProcessingLog(f"sqlite:///{path}")
+    p = processed()
+    p.branch_code = "XX 001-001"
+    lg.record_processed(p, "ali")
+    (row,) = lg.search(text="XX 001")
+    assert row.branch_code == "XX 001-001"

@@ -1,4 +1,5 @@
 """Build the mapping and services from settings (used by app.py)."""
+from .branches import BranchDirectory
 from .config import settings
 from .customers import CUSTOMERS
 from .mapping_excel import ExcelMappingRepository, load_kit_sheet
@@ -16,3 +17,10 @@ def build_mapping() -> ExcelMappingRepository:
         repo.add_names(beacon, load_name_list(settings.beacon_db_url, settings.beacon_items_sql))
     # TODO: also add confirmed matches from db.ConfirmedMatches for every name-matched customer.
     return repo
+
+
+def build_branches() -> BranchDirectory:
+    """Branch codes from the "CUSTOMER Mapping" sheet of the same workbook."""
+    if not settings.mapping_xlsx:
+        raise RuntimeError("MAPPING_XLSX is not set")
+    return BranchDirectory.from_excel(settings.mapping_xlsx)
