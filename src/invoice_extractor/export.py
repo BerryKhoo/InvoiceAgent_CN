@@ -61,12 +61,13 @@ def build_workbook(doc: ProcessedReturn, today: date | None = None) -> bytes:
 
     for col, label in enumerate(["ItemCode", "UOM", "Qty"], start=1):
         ws.cell(row=FIRST_LINE_ROW - 1, column=col, value=label)
-    for i, ml in enumerate(doc.lines):
+    rows = [r for ml in doc.lines for r in ml.export_rows()]   # bundles become several rows
+    for i, (item_code, qty) in enumerate(rows):
         r = FIRST_LINE_ROW + i
-        code = ws.cell(row=r, column=1, value=ml.item_code)
-        code.number_format = "@"  # keep codes like "16 025" or "002029" as text
+        code = ws.cell(row=r, column=1, value=item_code)
+        code.number_format = "@"  # keep codes like "16 025" as text
         # column B (UOM) left blank: not used for now
-        ws.cell(row=r, column=3, value=_qty(ml.quantity))
+        ws.cell(row=r, column=3, value=_qty(qty))
 
     buf = BytesIO()
     wb.save(buf)

@@ -20,7 +20,7 @@ from typing import Literal, Protocol
 from rapidfuzz import fuzz, process
 
 from .config import settings
-from .models import ExtractedLine, MappedLine, MatchSource
+from .models import ExtractedLine, MappedLine, MatchSource, Part, describe_parts
 
 
 @dataclass
@@ -38,7 +38,11 @@ class Customer:
 class MappingEntry:
     customer_code: str | None         # normalised (see normalise_code)
     customer_description: str | None
-    item_code: str                    # our AutoCount item code
+    parts: tuple[Part, ...]           # our AutoCount item(s); usually one
+
+    @classmethod
+    def single(cls, code: str | None, description: str | None, item_code: str) -> "MappingEntry":
+        return cls(code, description, (Part(item_code=item_code),))
 
 
 class MappingRepository(Protocol):
@@ -64,19 +68,23 @@ def _words(text: str) -> str:
     return " ".join(re.sub(r"[^A-Z0-9]+", " ", text.upper()).split())
 
 
+def _distinct(entries: list[MappingEntry]) -> list[tuple[Part, ...]]:
+    return list(dict.fromkeys(e.parts for e in entries))
+
+
 def _from(line: ExtractedLine, entries: list[MappingEntry], how: MatchSource) -> MappedLine | None:
-    codes = sorted({e.item_code for e in entries})
-    if len(codes) == 1:
-        return MappedLine(source=line, item_code=codes[0], match=how, match_score=100.0)
-    if len(codes) > 1:
-        return MappedLine(source=line, item_code=codes[0], match=MatchSource.SUGGESTED,
-                          alternatives=codes[1:])
+    options = _distinct(entries)
+    if len(options) == 1:
+        return MappedLine(source=line, parts=list(options[0]), match=how, match_score=100.0)
+    if len(options) > 1:
+        return MappedLine(source=line, parts=list(options[0]), match=MatchSource.SUGGESTED,
+                          alternatives=[describe_parts(o) for o in options[1:]])
     return None
 
 
 def map_line(line: ExtractedLine, customer: Customer, repo: MappingRepository) -> MappedLine:
     if line.supplier_article_code:
-        return MappedLine(source=line, item_code=line.supplier_article_code.strip(),
+        return MappedLine(source=line, parts=[Part(item_code=line.supplier_article_code.strip())],
                           match=MatchSource.CODE, match_score=100.0)
 
     if customer.match_by == "code" and line.customer_product_code:
@@ -97,9 +105,9 @@ def _suggest(line: ExtractedLine, entries: list[MappingEntry]) -> MappedLine:
         found = process.extract(_words(line.description), choices, scorer=fuzz.token_sort_ratio, limit=3)
         found = [f for f in found if f[1] >= settings.fuzzy_suggest_threshold]
         if found:
-            codes = list(dict.fromkeys(entries[f[2]].item_code for f in found))
-            return MappedLine(source=line, item_code=codes[0], match=MatchSource.SUGGESTED,
-                              match_score=found[0][1], alternatives=codes[1:])
+            options = _distinct([entries[f[2]] for f in found])
+            return MappedLine(source=line, parts=list(options[0]), match=MatchSource.SUGGESTED,
+                              match_score=found[0][1], alternatives=[describe_parts(o) for o in options[1:]])
     return MappedLine(source=line)
 
 

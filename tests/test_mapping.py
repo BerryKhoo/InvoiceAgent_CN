@@ -40,3 +40,19 @@ def test_unknown_item():
 def test_normalise():
     assert normalise_name("Rice1KG*1") == normalise_name("RICE 1KG *1") == "RICE1KG1"
     assert normalise_code("002029") == normalise_code(2029) == normalise_code("2029.0") == "2029"
+
+
+def test_bundle_exports_each_part():
+    from decimal import Decimal as D
+
+    from helpers import FakeRepo
+
+    from invoice_extractor.mapping import MappingEntry
+    from invoice_extractor.models import Part
+    from invoice_extractor.validation import check_mapping
+    repo = FakeRepo([MappingEntry(None, "OATS X2 + RICE", (Part(item_code="10 002", qty_factor=D(2)),
+                                                            Part(item_code="10 001")))])
+    ml = map_line(line(1, None, "OATS X2 + RICE", "3"), BY_NAME, repo)
+    assert ml.match == MatchSource.NAME and ml.item_code == "10 002 ×2 + 10 001"
+    assert ml.export_rows() == [("10 002", D(6)), ("10 001", D(3))]
+    assert [i.code for i in check_mapping([ml])] == ["KIT_SPLIT"]   # warning only

@@ -50,6 +50,10 @@ def check_mapping(lines: list[MappedLine]) -> list[Issue]:
         elif ml.match == MatchSource.SUGGESTED:
             issues.append(Issue(severity=Severity.ERROR, code="ITEM_NEEDS_CONFIRMATION", line_no=n,
                                 message=_suggestion_text(ml)))
+        if ml.parts and ml.is_kit and ml.match != MatchSource.SUGGESTED:
+            issues.append(Issue(severity=Severity.WARNING, code="KIT_SPLIT", line_no=n,
+                                message=f"'{ml.source.description}' × {ml.quantity} exported as "
+                                        + ", ".join(f"{c} × {q.normalize():f}" for c, q in ml.export_rows())))
     return issues
 
 

@@ -46,16 +46,44 @@ class MatchSource(str, Enum):
     NONE = "none"            # not mapped
 
 
+class Part(BaseModel):
+    """One of our AutoCount items. A customer item can be several parts (carton, bundle)."""
+    model_config = {"frozen": True}
+    item_code: str
+    qty_factor: Decimal = Decimal("1")   # our qty = returned qty × qty_factor
+
+
+def describe_parts(parts: "list[Part] | tuple[Part, ...]") -> str:
+    return " + ".join(p.item_code if p.qty_factor == 1 else f"{p.item_code} ×{_n(p.qty_factor)}" for p in parts)
+
+
+def _n(d: Decimal) -> str:
+    return str(int(d)) if d == d.to_integral_value() else str(d)
+
+
 class MappedLine(BaseModel):
     source: ExtractedLine
-    item_code: str | None = None     # our AutoCount item code
+    parts: list[Part] = []           # our AutoCount item(s); empty = not mapped
     match: MatchSource = MatchSource.NONE
     match_score: float | None = None
-    alternatives: list[str] = []     # other candidate item codes, for the reviewer
+    alternatives: list[str] = []     # other candidates (described), for the reviewer
+
+    @property
+    def item_code(self) -> str | None:
+        """For display: '14 038', or '14 038 ×2 + 14 040' for a bundle."""
+        return describe_parts(self.parts) if self.parts else None
+
+    @property
+    def is_kit(self) -> bool:
+        return len(self.parts) > 1 or any(p.qty_factor != 1 for p in self.parts)
 
     @property
     def quantity(self) -> Decimal:
-        return self.source.quantity  # no UOM conversion (confirmed: factor is always 1)
+        return self.source.quantity  # returned quantity, as printed
+
+    def export_rows(self) -> list[tuple[str, Decimal]]:
+        """(our item code, our qty) rows for the import file."""
+        return [(p.item_code, self.source.quantity * p.qty_factor) for p in self.parts]
 
 
 class Severity(str, Enum):

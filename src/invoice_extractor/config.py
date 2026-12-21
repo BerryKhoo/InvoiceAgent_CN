@@ -12,7 +12,9 @@ class Settings:
     claude_model: str = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
     app_db_url: str | None = os.getenv("APP_DB_URL")
     mapping_xlsx: str | None = os.getenv("MAPPING_XLSX")  # product mapping workbook
-    # Beacon Mart item list: read-only database login + a SELECT returning
+    # Beacon Mart item list from Excel (Beacon_Mart_Maintenance.xlsx, sheet ProductKIT).
+    beacon_xlsx: str | None = os.getenv("BEACON_XLSX")
+    # ...or from a database through a read-only login + a SELECT returning
     # (beacon_description, our_item_code). Both optional; leave unset to skip.
     beacon_db_url: str | None = os.getenv("BEACON_DB_URL")
     beacon_items_sql: str | None = os.getenv("BEACON_ITEMS_SQL")

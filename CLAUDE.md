@@ -19,7 +19,7 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 | DebtorCode, BranchCode | **blank**: AutoCount fills them in |
 | Description | `RETURN REQUEST` |
 | CollectBefore | today + 14 days |
-| Lines: ItemCode, UOM, Qty | our item code from the mapping; **UOM blank for now**; qty as on the PDF |
+| Lines: ItemCode, UOM, Qty | our item code from the mapping; **UOM blank for now**; qty as on the PDF (× kit multiplier for cartons/bundles) |
 
 - No UOM conversion: quantity is copied as is.
 - Cost and totals on the PDF are not exported, but are used to check the extraction.
@@ -39,9 +39,11 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
   falling back to **"Sku Code2"**; NIL / #N/A / DISCON count as empty. Customer code columns:
   "Trendcell Matching", "AEON 2", "ITEM CODE (TFP)". Codes are compared ignoring leading
   zeros (Excel drops them).
-- Beacon Mart's description → item code list is read from its database through a
-  **read-only login** (`BEACON_DB_URL`, `BEACON_ITEMS_SQL`; see docs/beacon-readonly-login.md).
-  Only a single SELECT is accepted. Confirmed name matches go in our SQL table `confirmed_match`.
+- Beacon Mart's list: Excel `BEACON_XLSX` (Beacon_Mart_Maintenance.xlsx), sheet **ProductKIT**:
+  ItemDesc (Beacon's name as printed) → RCSKU (our code) × **Qty+FocMulti** (free items
+  included). Rows sharing a SmartSKU are one carton/bundle, exported as one row per part.
+  Optional alternative: a read-only DB login (`BEACON_DB_URL`, docs/beacon-readonly-login.md).
+  Confirmed name matches go in our SQL table `confirmed_match`.
 
 ## Rules
 
@@ -66,7 +68,7 @@ src/invoice_extractor/
   customers.py   the 4 customers: aliases, match method, mapping columns, layout notes
   mapping.py     customer item -> our item code (by code or by name)
   mapping_excel.py  loads the product mapping workbook
-  name_lists.py  reads name lists (Beacon Mart) from a read-only database
+  name_lists.py  optional: name list from a read-only database
   services.py    builds the mapping from settings
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)
@@ -88,7 +90,6 @@ pytest
 
 ## Still open
 
-- Beacon Mart: database type, table/column names, and the read-only login (set up on site).
 - First real run through the Claude API with the 4 sample PDFs (needs an API key).
 - Date cell format AutoCount accepts (currently `dd/mm/yyyy`): confirm with a test import.
 - Review screen editing, and saving confirmed matches.

@@ -35,8 +35,8 @@ class FakeRepo:
 
 
 REPO = FakeRepo([
-    MappingEntry("111", "SAMPLE ORGANIC BROWN RICE 1KG *1", "10 001"),
-    MappingEntry("222", "SAMPLE ROLLED OATS 500G", "10 002"),
-    MappingEntry("333", "SAMPLE HONEY 500G", "10 003"),
-    MappingEntry("333", "SAMPLE HONEY 500G SQUEEZE", "10 004"),   # same code, two items
+    MappingEntry.single("111", "SAMPLE ORGANIC BROWN RICE 1KG *1", "10 001"),
+    MappingEntry.single("222", "SAMPLE ROLLED OATS 500G", "10 002"),
+    MappingEntry.single("333", "SAMPLE HONEY 500G", "10 003"),
+    MappingEntry.single("333", "SAMPLE HONEY 500G SQUEEZE", "10 004"),   # same code, two items
 ])
