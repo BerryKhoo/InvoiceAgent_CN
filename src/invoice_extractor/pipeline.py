@@ -1,38 +1,49 @@
-"""Run extract -> identify customer -> map -> validate for one PDF."""
+"""Run extract -> identify customer -> map -> validate for one PDF (which may hold several returns)."""
 import hashlib
 from dataclasses import dataclass
 from typing import Callable
 
+from . import extraction
 from .customers import identify_customer
-from .extraction import extract_return
 from .mapping import Customer, MappingRepository, map_lines
-from .models import Issue, ProcessedReturn, Severity
+from .models import ExtractedReturn, Issue, ProcessedReturn, Severity
 from .validation import check_duplicate, check_extraction, check_mapping
 
 
 @dataclass
 class Services:
     mapping: MappingRepository
-    is_duplicate: Callable[[str, str], bool]            # (customer_key, document_no)
+    is_duplicate: Callable[[str, str], bool]            # (customer_key, document_no), earlier files
     identify_customer: Callable[[str], Customer | None] = identify_customer
 
 
-def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> ProcessedReturn:
-    extracted = extract_return(pdf_bytes)
-    customer = svc.identify_customer(extracted.customer_name)
+def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> list[ProcessedReturn]:
+    sha = hashlib.sha256(pdf_bytes).hexdigest()
+    extracted = extraction.extract_returns(pdf_bytes)
+    results: list[ProcessedReturn] = []
+    for n, ex in enumerate(extracted, start=1):
+        result = _process_one(ex, svc, already=results)
+        result.pdf_sha256, result.file_name = sha, file_name
+        result.doc_index, result.docs_in_file = n, len(extracted)
+        results.append(result)
+    return results
 
-    issues = check_extraction(extracted)
+
+def _process_one(ex: ExtractedReturn, svc: Services, already: list[ProcessedReturn]) -> ProcessedReturn:
+    customer = svc.identify_customer(ex.customer_name)
+    issues = check_extraction(ex)
     if customer is None:
         lines = []
         issues.append(Issue(severity=Severity.ERROR, code="CUSTOMER_UNKNOWN",
-                            message=f"Unknown customer '{extracted.customer_name}'"))
+                            message=f"Unknown customer '{ex.customer_name}'"))
     else:
-        lines = map_lines(extracted.lines, customer, svc.mapping)
+        lines = map_lines(ex.lines, customer, svc.mapping)
         issues += check_mapping(lines)
-        issues += check_duplicate(customer.key, extracted.document_no, svc.is_duplicate)
 
-    return ProcessedReturn(
-        pdf_sha256=hashlib.sha256(pdf_bytes).hexdigest(), file_name=file_name,
-        customer_key=customer.key if customer else None,
-        extracted=extracted, lines=lines, issues=issues,
-    )
+        def seen(key: str, doc_no: str) -> bool:   # earlier files, or earlier in this same PDF
+            return svc.is_duplicate(key, doc_no) or any(
+                r.customer_key == key and r.extracted.document_no == doc_no for r in already)
+        issues += check_duplicate(customer.key, ex.document_no, seen)
+
+    return ProcessedReturn(pdf_sha256="", file_name="", customer_key=customer.key if customer else None,
+                           extracted=ex, lines=lines, issues=issues)

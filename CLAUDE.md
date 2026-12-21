@@ -8,6 +8,9 @@ return**, which staff import into AutoCount.
 
 Pipeline: **Upload PDF → extract (Claude) → identify customer → map items → check → review → export Excel**
 
+One PDF can hold several returns (e.g. one per branch): Claude returns a list, and each
+return is checked and exported on its own (`ExtractedFile.returns`).
+
 ## Output format (fixed, same for every customer)
 
 See `src/invoice_extractor/export.py` for the exact cell layout. In short:

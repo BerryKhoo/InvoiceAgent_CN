@@ -93,7 +93,7 @@ if extract:
     for n, up in enumerate(todo, start=1):
         bar.progress((n - 1) / len(todo), text=f"Reading {up.name} ({n} of {len(todo)})…")
         try:
-            st.session_state.processed.append(process_pdf(up.name, up.getvalue(), services))
+            st.session_state.processed.extend(process_pdf(up.name, up.getvalue(), services))
             st.session_state.failed.pop(up.name, None)
         except ExtractionError as e:
             st.session_state.failed[up.name] = str(e)
@@ -117,7 +117,7 @@ for p in st.session_state.processed:
     ex = p.extracted
     errors = [i for i in p.issues if i.severity == Severity.ERROR]
     status = "❌ needs fixing" if errors else "✅ ready"
-    with st.expander(f"{status} · {p.file_name} · {ex.customer_name} · {ex.branch_name or ''} · {ex.document_no}",
+    with st.expander(f"{status} · {p.source_label} · {ex.customer_name} · {ex.branch_name or ''} · {ex.document_no}",
                      expanded=bool(errors)):
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Document no.", ex.document_no)
@@ -146,7 +146,7 @@ for p in st.session_state.processed:
                        "(Editing lines on this screen comes next.)")
         else:
             st.download_button("Download Excel", build_workbook(p), file_name=export_file_name(p),
-                               key=f"dl-{p.pdf_sha256}")
+                               key=f"dl-{p.pdf_sha256}-{p.doc_index}")
 
 ready = [p for p in st.session_state.processed if not p.has_errors]
 if len(ready) > 1:

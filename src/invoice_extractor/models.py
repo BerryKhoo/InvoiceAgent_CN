@@ -61,6 +61,13 @@ class ExtractedReturn(BaseModel):
     total_amount: OptNumber = Field(default=None, description="Grand total amount as printed, if any." + _PLAIN)
 
 
+class ExtractedFile(BaseModel):
+    """What Claude returns for one PDF: it may hold several separate goods returns."""
+    returns: list[ExtractedReturn] = Field(
+        description="Every separate goods return document in the PDF, in page order. Each has its own "
+                    "document number; pages of one document (e.g. 'Page 1 of 2', 'Page 2 of 2') belong together.")
+
+
 class MatchSource(str, Enum):
     CODE = "code"            # by customer product code or our article code
     NAME = "name"            # by exact (normalised) description
@@ -122,9 +129,16 @@ class Issue(BaseModel):
 
 
 class ProcessedReturn(BaseModel):
-    """Everything the review screen and export need for one PDF."""
+    """Everything the review screen and export need for one goods return."""
     pdf_sha256: str
     file_name: str
+    doc_index: int = 1               # position of this return in its PDF
+    docs_in_file: int = 1            # how many returns the PDF held
+
+    @property
+    def source_label(self) -> str:
+        return self.file_name if self.docs_in_file == 1 else f"{self.file_name} ({self.doc_index} of {self.docs_in_file})"
+
     customer_key: str | None = None  # our internal key for the customer (see customer table)
     extracted: ExtractedReturn
     lines: list[MappedLine]
