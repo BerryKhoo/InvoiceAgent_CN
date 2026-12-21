@@ -58,7 +58,7 @@ def extract_return(pdf_bytes: bytes) -> ExtractedReturn:
             model=settings.claude_model,
             max_tokens=16000,
             system=SYSTEM,
-            output_config={"effort": "medium"},  # tune on the test set
+            output_config={"effort": settings.claude_effort},  # tune on the test set
             messages=[{
                 "role": "user",
                 "content": [

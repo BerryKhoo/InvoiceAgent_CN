@@ -10,6 +10,8 @@ load_dotenv()
 @dataclass(frozen=True)
 class Settings:
     claude_model: str = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+    # How hard Claude thinks: low | medium | high. Lower = cheaper and faster.
+    claude_effort: str = os.getenv("CLAUDE_EFFORT", "medium")
     app_db_url: str | None = os.getenv("APP_DB_URL")
     mapping_xlsx: str | None = os.getenv("MAPPING_XLSX")  # product mapping workbook
     # Beacon Mart item list from Excel (Beacon_Mart_Maintenance.xlsx, sheet ProductKIT).

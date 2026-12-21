@@ -27,7 +27,8 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 ## Decisions
 
 - Internal web app + Claude API. Python 3.11+, Streamlit, openpyxl, rapidfuzz, pydantic, SQL Server.
-- Model: **Claude Sonnet 5.5 (`claude-sonnet-5-5`) only** for v1. Test Haiku 5.5 later if volume grows.
+- Model and effort are settings (`CLAUDE_MODEL`, `CLAUDE_EFFORT`). Default Sonnet 5.5 at medium
+  (~$0.01 per return measured). Haiku 5.5 (`claude-haiku-5-5`) is ~20x cheaper: test on the samples first.
 - PDFs go to Claude as `document` blocks; reply via **structured outputs**
   (`client.messages.parse(output_format=ExtractedReturn)`); our checks still run after.
 - No assistant prefill, no `temperature`, no forced `tool_choice` on current models.
