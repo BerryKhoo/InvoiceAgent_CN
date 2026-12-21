@@ -15,7 +15,7 @@ CUSTOMERS: list[Customer] = [
                      "The document number is 'Document No'. The return date is 'Date Return'. "
                      "The branch is the word(s) right after the company registration number in the top "
                      "header, e.g. 'TRENDCELL SDN BHD(123456-)INTERMARK' -> branch 'INTERMARK', customer "
-                     "'TRENDCELL SDN BHD'. Intermark is their HQ outlet; it is still the branch.",
+                     "'TRENDCELL SDN BHD'. Intermark is alot their outlet; it is still the branch.",
     ),
     Customer(
         key="AEON", name="AEON Co. (M) Bhd",
