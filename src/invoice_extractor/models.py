@@ -51,7 +51,7 @@ class ExtractedLine(BaseModel):
 
 class ExtractedReturn(BaseModel):
     customer_name: str = Field(description="Name of the company that issued this goods return (the retailer), without the branch")
-    branch_name: str | None = Field(description="The retailer's branch/outlet/store name, if printed")
+    branch_name: str | None = Field(description="The retailer's branch/outlet/store name (including HQ), if printed; often in the header next to the company name")
     document_no: str = Field(description="The goods return / GRN / return note number, exactly as printed")
     return_date: date | None = Field(description="Date of the return (not the print date), if printed")
     supplier_code_on_doc: str | None = Field(
