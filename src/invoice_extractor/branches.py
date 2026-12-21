@@ -2,10 +2,10 @@
 
 The sheet (in the same MAPPING_XLSX workbook as the product mapping, header row 1) has one
 row per store: Group, BO Alternative Code (the store name as the customer prints it),
-StoreCode (AEON's store number) and Branch Code (what AutoCount wants, e.g. "SM 032-001").
+StoreCode (AEON's store number) and Branch Code (what AutoCount wants, e.g. "XX 123-001").
 
 Each customer says which Group values are theirs and how to match (Customer.branch_match_by):
-- "store_code": the first number in the branch printed on the PDF ("STORE 1014 CS" -> 1014).
+- "store_code": the first number in the branch printed on the PDF ("STORE 1234 XX" -> 1234).
   Store numbers repeat across customers, so only the customer's own groups are searched.
 - "name": the branch part of the printed name ("TRENDCELL SDN BHD(...)INTERMARK" -> INTERMARK,
   "TFP RETAIL SDN BHD @ IOI MALL PUCHONG" -> IOI MALL PUCHONG), ignoring spaces and punctuation.
