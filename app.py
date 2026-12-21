@@ -12,7 +12,7 @@ st.set_page_config(page_title="Goods Return → AutoCount", layout="wide")
 st.title("Goods Return → AutoCount Return Request")
 
 # TODO: login (company SSO or reverse proxy) so every action is logged per user.
-# TODO: build Services: ExcelMappingRepository(settings.mapping_xlsx, CUSTOMERS) + ProcessingLog.
+# TODO: build Services: services.build_mapping() (Excel + Beacon read-only DB) + ProcessingLog.
 
 if "processed" not in st.session_state:
     st.session_state.processed = []

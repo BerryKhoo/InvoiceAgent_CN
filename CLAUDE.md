@@ -39,8 +39,9 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
   falling back to **"Sku Code2"**; NIL / #N/A / DISCON count as empty. Customer code columns:
   "Trendcell Matching", "AEON 2", "ITEM CODE (TFP)". Codes are compared ignoring leading
   zeros (Excel drops them).
-- Beacon Mart's description → item code list lives in their own database (to come);
-  confirmed name matches are stored in our SQL table `confirmed_match`.
+- Beacon Mart's description → item code list is read from its database through a
+  **read-only login** (`BEACON_DB_URL`, `BEACON_ITEMS_SQL`; see docs/beacon-readonly-login.md).
+  Only a single SELECT is accepted. Confirmed name matches go in our SQL table `confirmed_match`.
 
 ## Rules
 
@@ -65,6 +66,8 @@ src/invoice_extractor/
   customers.py   the 4 customers: aliases, match method, mapping columns, layout notes
   mapping.py     customer item -> our item code (by code or by name)
   mapping_excel.py  loads the product mapping workbook
+  name_lists.py  reads name lists (Beacon Mart) from a read-only database
+  services.py    builds the mapping from settings
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)
   db.py          SQL Server: processing log, confirmed name matches
@@ -85,7 +88,7 @@ pytest
 
 ## Still open
 
-- Beacon Mart's item list (in their database): how we get it (export file or read-only DB login).
+- Beacon Mart: database type, table/column names, and the read-only login (set up on site).
 - First real run through the Claude API with the 4 sample PDFs (needs an API key).
 - Date cell format AutoCount accepts (currently `dd/mm/yyyy`): confirm with a test import.
 - Review screen editing, and saving confirmed matches.
