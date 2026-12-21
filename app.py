@@ -19,8 +19,8 @@ from invoice_extractor.models import Severity
 from invoice_extractor.pipeline import Services, process_pdf
 from invoice_extractor.services import build_mapping
 
-st.set_page_config(page_title="Goods Return → AutoCount", layout="wide")
-st.title("Goods Return → AutoCount Return Request")
+st.set_page_config(page_title="Goods Return → RC", layout="wide")
+st.title("Goods Return → RC Return Request")
 
 
 # ---------- setup checks ----------
