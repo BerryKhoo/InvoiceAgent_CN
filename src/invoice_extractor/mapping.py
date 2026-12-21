@@ -1,19 +1,20 @@
-"""Customer's item -> our AutoCount item code and UOM.
+"""Customer's item -> our AutoCount item code.
 
-Each customer is matched one of two ways (customer.match_by):
-- "code": by the customer's product code (mapping table), the usual case.
-- "name": by item description, for customers whose codes we can't map.
+Each customer is matched one of two ways (Customer.match_by):
+- "code": by the customer's product code, the usual case.
+- "name": by item description, for customers that print no codes (Beacon Mart).
 
 Lookup order for a line:
 1. Our own article code printed on the document (if any).
-2. Mapping table by customer product code   (match_by = "code").
-3. Mapping table by normalised description  (both; the only route for "name").
+2. Customer product code (match_by = "code"). Leading zeros are ignored, because
+   Excel drops them ("002029" on the PDF is 2029 in the mapping).
+3. Exact description, ignoring spaces and punctuation.
 4. Fuzzy description match -> SUGGESTION only. A human confirms it, and the confirmed
-   pair is saved to the mapping table, so the same name matches exactly next time.
-   This is how name matching "learns".
+   pair is saved, so the same name matches exactly next time ("learning").
+If a code or name points to more than one item code, it is also only a suggestion.
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from rapidfuzz import fuzz, process
@@ -24,26 +25,34 @@ from .models import ExtractedLine, MappedLine, MatchSource
 
 @dataclass
 class Customer:
-    key: str                         # our internal key, e.g. "TRENDCELL"
+    key: str                          # our internal key, e.g. "TRENDCELL"
     name: str
+    aliases: list[str] = field(default_factory=list)   # names as printed on their PDFs
     match_by: Literal["code", "name"] = "code"
-    layout_notes: str | None = None  # extra extraction hints for this customer's PDF layout
+    code_column: str | None = None    # mapping workbook column with the customer's codes
+    name_columns: list[str] = field(default_factory=list)  # columns with the customer's descriptions
+    layout_notes: str | None = None   # extraction hints for this customer's PDF layout
 
 
-@dataclass
+@dataclass(frozen=True)
 class MappingEntry:
-    customer_product_code: str | None
+    customer_code: str | None         # normalised (see normalise_code)
     customer_description: str | None
-    item_code: str
-    uom: str
+    item_code: str                    # our AutoCount item code
 
 
 class MappingRepository(Protocol):
-    def by_code(self, customer_key: str, code: str) -> MappingEntry | None: ...
-    def by_name(self, customer_key: str, normalised_name: str) -> MappingEntry | None: ...
-    def entries_for_customer(self, customer_key: str) -> list[MappingEntry]: ...
-    def default_uom(self, item_code: str) -> str | None: ...
-    def save_confirmed(self, customer_key: str, line: MappedLine, confirmed_by: str) -> None: ...
+    def by_code(self, customer: Customer, code: str) -> list[MappingEntry]: ...
+    def by_name(self, customer: Customer, name: str) -> list[MappingEntry]: ...
+    def entries_for(self, customer: Customer) -> list[MappingEntry]: ...
+
+
+def normalise_code(code: object) -> str:
+    """'002029', 2029 and ' 2029 ' all give '2029'."""
+    s = str(code).strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s.lstrip("0") or s
 
 
 def normalise_name(text: str) -> str:
@@ -55,34 +64,42 @@ def _words(text: str) -> str:
     return " ".join(re.sub(r"[^A-Z0-9]+", " ", text.upper()).split())
 
 
+def _from(line: ExtractedLine, entries: list[MappingEntry], how: MatchSource) -> MappedLine | None:
+    codes = sorted({e.item_code for e in entries})
+    if len(codes) == 1:
+        return MappedLine(source=line, item_code=codes[0], match=how, match_score=100.0)
+    if len(codes) > 1:
+        return MappedLine(source=line, item_code=codes[0], match=MatchSource.SUGGESTED,
+                          alternatives=codes[1:])
+    return None
+
+
 def map_line(line: ExtractedLine, customer: Customer, repo: MappingRepository) -> MappedLine:
     if line.supplier_article_code:
-        code = line.supplier_article_code.strip()
-        return MappedLine(source=line, item_code=code, uom=repo.default_uom(code),
+        return MappedLine(source=line, item_code=line.supplier_article_code.strip(),
                           match=MatchSource.CODE, match_score=100.0)
 
     if customer.match_by == "code" and line.customer_product_code:
-        e = repo.by_code(customer.key, line.customer_product_code.strip())
-        if e:
-            return MappedLine(source=line, item_code=e.item_code, uom=e.uom,
-                              match=MatchSource.CODE, match_score=100.0)
+        hit = _from(line, repo.by_code(customer, line.customer_product_code), MatchSource.CODE)
+        if hit:
+            return hit
 
-    e = repo.by_name(customer.key, normalise_name(line.description))
-    if e:
-        return MappedLine(source=line, item_code=e.item_code, uom=e.uom,
-                          match=MatchSource.NAME, match_score=100.0)
+    hit = _from(line, repo.by_name(customer, line.description), MatchSource.NAME)
+    if hit:
+        return hit
 
-    return _suggest(line, repo.entries_for_customer(customer.key))
+    return _suggest(line, repo.entries_for(customer))
 
 
 def _suggest(line: ExtractedLine, entries: list[MappingEntry]) -> MappedLine:
     choices = {i: _words(e.customer_description) for i, e in enumerate(entries) if e.customer_description}
     if choices:
-        best = process.extractOne(_words(line.description), choices, scorer=fuzz.token_sort_ratio)
-        if best and best[1] >= settings.fuzzy_suggest_threshold:
-            e = entries[best[2]]
-            return MappedLine(source=line, item_code=e.item_code, uom=e.uom,
-                              match=MatchSource.SUGGESTED, match_score=best[1])
+        found = process.extract(_words(line.description), choices, scorer=fuzz.token_sort_ratio, limit=3)
+        found = [f for f in found if f[1] >= settings.fuzzy_suggest_threshold]
+        if found:
+            codes = list(dict.fromkeys(entries[f[2]].item_code for f in found))
+            return MappedLine(source=line, item_code=codes[0], match=MatchSource.SUGGESTED,
+                              match_score=found[0][1], alternatives=codes[1:])
     return MappedLine(source=line)
 
 

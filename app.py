@@ -12,7 +12,7 @@ st.set_page_config(page_title="Goods Return → AutoCount", layout="wide")
 st.title("Goods Return → AutoCount Return Request")
 
 # TODO: login (company SSO or reverse proxy) so every action is logged per user.
-# TODO: build Services from db.py (SqlMappingRepository, CustomerRepository, ProcessingLog).
+# TODO: build Services: ExcelMappingRepository(settings.mapping_xlsx, CUSTOMERS) + ProcessingLog.
 
 if "processed" not in st.session_state:
     st.session_state.processed = []
@@ -31,8 +31,8 @@ for p in st.session_state.processed:
                 f"{'Line ' + str(i.line_no) + ': ' if i.line_no else ''}{i.message}")
         st.dataframe([{
             "Line": ml.source.line_no, "Customer code": ml.source.customer_product_code,
-            "Description": ml.source.description, "Item code": ml.item_code, "UOM": ml.uom,
-            "Qty": ml.quantity, "Match": ml.match.value,
+            "Description": ml.source.description, "Item code": ml.item_code,
+            "Other candidates": ", ".join(ml.alternatives), "Qty": ml.quantity, "Match": ml.match.value,
         } for ml in p.lines])
         # TODO: editable item code / UOM; confirmed edits -> mapping table + review_edit log.
         if not p.has_errors:

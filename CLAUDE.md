@@ -19,7 +19,7 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 | DebtorCode, BranchCode | **blank**: AutoCount fills them in |
 | Description | `RETURN REQUEST` |
 | CollectBefore | today + 14 days |
-| Lines: ItemCode, UOM, Qty | our item code and UOM from the mapping table; qty as on the PDF |
+| Lines: ItemCode, UOM, Qty | our item code from the mapping; **UOM blank for now**; qty as on the PDF |
 
 - No UOM conversion: quantity is copied as is.
 - Cost and totals on the PDF are not exported, but are used to check the extraction.
@@ -31,21 +31,29 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 - PDFs go to Claude as `document` blocks; reply via **structured outputs**
   (`client.messages.parse(output_format=ExtractedReturn)`); our checks still run after.
 - No assistant prefill, no `temperature`, no forced `tool_choice` on current models.
-- Customers are matched by **code** (customer product code → our item) or, for one customer,
-  by **name** (item description). Per-customer layout hints go in `customer.layout_notes`.
+- The 4 customers and how each is matched are in `customers.py`: Trendcell (Jaya Grocer),
+  AEON, TFP Retail (Village Grocer) by code; Beacon Mart by name (it prints no codes).
+  Per-customer layout hints (`layout_notes`) all go into the extraction instructions.
+- **Product mapping = the Excel workbook staff already maintain** (`MAPPING_XLSX`, sheet
+  "Product Mapping", header row 3, columns found by name). Our item code is **"Sku Code"**,
+  falling back to **"Sku Code2"**; NIL / #N/A / DISCON count as empty. Customer code columns:
+  "Trendcell Matching", "AEON 2", "ITEM CODE (TFP)". Codes are compared ignoring leading
+  zeros (Excel drops them).
+- Beacon Mart's description → item code list lives in their own database (to come);
+  confirmed name matches are stored in our SQL table `confirmed_match`.
 
 ## Rules
 
 - **Never write to AutoCount's database.** Data enters AutoCount only via the Excel import.
-- Item matching order: our article code on the PDF → mapping by customer code →
-  exact normalised name → fuzzy **suggestion**. A suggestion always needs a human to confirm;
-  confirmations are saved to the mapping table (this is how name matching learns).
+- Item matching order: our article code on the PDF → customer code → exact normalised
+  name → fuzzy **suggestion**. A suggestion, or a code that points to more than one item,
+  always needs a human to confirm; confirmations are saved (this is how name matching learns).
 - Every return is logged: PDF hash, raw extraction, reviewer edits (who/when), export file.
 - Duplicate check: customer + document number.
 - Money and quantities use `Decimal`, never float.
 - Secrets come from environment / `.env`, never committed.
-- **This repository is public.** Never commit real customer PDFs, the real mapping lists,
-  or the AutoCount template. `data/samples/` and `data/templates/*.xlsx` are git-ignored.
+- **This repository is public.** Never commit real customer PDFs, the mapping workbook,
+  or the AutoCount template. `data/samples/`, `data/*.xlsx` and `data/templates/*.xlsx` are git-ignored.
   Tests use fictional data only.
 
 ## Layout
@@ -54,10 +62,12 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 src/invoice_extractor/
   models.py      pydantic schemas: ExtractedReturn, MappedLine, Issue, ProcessedReturn
   extraction.py  Claude API call: PDF -> ExtractedReturn
-  mapping.py     customer item -> our item code / UOM (by code or by name)
+  customers.py   the 4 customers: aliases, match method, mapping columns, layout notes
+  mapping.py     customer item -> our item code (by code or by name)
+  mapping_excel.py  loads the product mapping workbook
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)
-  db.py          SQL Server: customers, mapping table, processing log
+  db.py          SQL Server: processing log, confirmed name matches
   config.py      settings from environment
   pipeline.py    runs the steps end to end for one PDF
 app.py           Streamlit UI (upload, review, download)
@@ -75,6 +85,7 @@ pytest
 
 ## Still open
 
-- Sample PDFs from the other 3 customers, and the mapping list for each customer.
+- Beacon Mart's item list (in their database): how we get it (export file or read-only DB login).
+- First real run through the Claude API with the 4 sample PDFs (needs an API key).
 - Date cell format AutoCount accepts (currently `dd/mm/yyyy`): confirm with a test import.
-- Which customer is matched by name, and its item list.
+- Review screen editing, and saving confirmed matches.

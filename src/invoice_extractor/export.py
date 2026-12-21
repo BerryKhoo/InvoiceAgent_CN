@@ -10,7 +10,7 @@ Layout copied from the template (ImportFormat.xlsx, Sheet1):
     A7   BranchCode     B7  blank (AutoCount fills it in)
     A8   CollectBefore  B8  today + 14 days
     A10  ItemCode | UOM | Qty      (header)
-    A11+ one row per line
+    A11+ one row per line (UOM left blank for now)
 """
 import zipfile
 from datetime import date, timedelta
@@ -65,7 +65,7 @@ def build_workbook(doc: ProcessedReturn, today: date | None = None) -> bytes:
         r = FIRST_LINE_ROW + i
         code = ws.cell(row=r, column=1, value=ml.item_code)
         code.number_format = "@"  # keep codes like "16 025" or "002029" as text
-        ws.cell(row=r, column=2, value=ml.uom)
+        # column B (UOM) left blank: not used for now
         ws.cell(row=r, column=3, value=_qty(ml.quantity))
 
     buf = BytesIO()

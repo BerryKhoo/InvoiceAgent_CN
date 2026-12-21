@@ -5,6 +5,7 @@ from pathlib import Path
 import anthropic
 
 from .config import settings
+from .customers import CUSTOMERS
 from .models import ExtractedReturn
 
 SYSTEM_PROMPT = """You extract data from GOODS RETURN documents (also called return notes, GRN, \
@@ -25,6 +26,16 @@ Dates are printed day first (DD/MM/YYYY); return them as YYYY-MM-DD. The return 
 printed date."""
 
 
+def _layout_section() -> str:
+    notes = "\n".join(f"- {c.name} (name on document contains: {', '.join(c.aliases)}): {c.layout_notes}"
+                      for c in CUSTOMERS if c.layout_notes)
+    return f"\n\nKnown customer layouts. Use the notes for the customer that issued this document:\n{notes}"
+
+
+# Same text on every request, so it can be cached.
+SYSTEM = SYSTEM_PROMPT + _layout_section()
+
+
 class ExtractionError(Exception):
     pass
 
@@ -39,14 +50,12 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
-def extract_return(pdf_bytes: bytes, customer_notes: str | None = None) -> ExtractedReturn:
-    """customer_notes: optional layout hints for a known customer format."""
+def extract_return(pdf_bytes: bytes) -> ExtractedReturn:
     pdf_b64 = base64.standard_b64encode(pdf_bytes).decode("utf-8")
-    system = SYSTEM_PROMPT + (f"\n\nNotes for this customer's layout:\n{customer_notes}" if customer_notes else "")
     response = _get_client().messages.parse(
         model=settings.claude_model,
         max_tokens=16000,
-        system=system,
+        system=SYSTEM,
         output_config={"effort": "medium"},  # tune on the test set
         messages=[{
             "role": "user",
@@ -69,5 +78,5 @@ def extract_return(pdf_bytes: bytes, customer_notes: str | None = None) -> Extra
     return response.parsed_output
 
 
-def extract_return_file(path: str | Path, customer_notes: str | None = None) -> ExtractedReturn:
-    return extract_return(Path(path).read_bytes(), customer_notes)
+def extract_return_file(path: str | Path) -> ExtractedReturn:
+    return extract_return(Path(path).read_bytes())

@@ -11,6 +11,7 @@ load_dotenv()
 class Settings:
     claude_model: str = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
     app_db_url: str | None = os.getenv("APP_DB_URL")
+    mapping_xlsx: str | None = os.getenv("MAPPING_XLSX")  # product mapping workbook
     # Fuzzy matches at or above this score are suggested to the reviewer (never auto-accepted).
     fuzzy_suggest_threshold: int = int(os.getenv("FUZZY_SUGGEST_THRESHOLD", "85"))
     # Allowed rounding difference when checking amounts.

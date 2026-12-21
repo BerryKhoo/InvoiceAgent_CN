@@ -3,6 +3,7 @@ import hashlib
 from dataclasses import dataclass
 from typing import Callable
 
+from .customers import identify_customer
 from .extraction import extract_return
 from .mapping import Customer, MappingRepository, map_lines
 from .models import Issue, ProcessedReturn, Severity
@@ -12,15 +13,13 @@ from .validation import check_duplicate, check_extraction, check_mapping
 @dataclass
 class Services:
     mapping: MappingRepository
-    identify_customer: Callable[[str], Customer | None]  # customer name on PDF -> Customer
     is_duplicate: Callable[[str, str], bool]            # (customer_key, document_no)
+    identify_customer: Callable[[str], Customer | None] = identify_customer
 
 
-def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services,
-                customer: Customer | None = None) -> ProcessedReturn:
-    """customer: pass it if the user picked one on upload (enables layout notes)."""
-    extracted = extract_return(pdf_bytes, customer.layout_notes if customer else None)
-    customer = customer or svc.identify_customer(extracted.customer_name)
+def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> ProcessedReturn:
+    extracted = extract_return(pdf_bytes)
+    customer = svc.identify_customer(extracted.customer_name)
 
     issues = check_extraction(extracted)
     if customer is None:

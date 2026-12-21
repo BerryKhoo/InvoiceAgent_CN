@@ -49,11 +49,14 @@ def check_mapping(lines: list[MappedLine]) -> list[Issue]:
                                 message=f"No item code for '{ml.source.description}'"))
         elif ml.match == MatchSource.SUGGESTED:
             issues.append(Issue(severity=Severity.ERROR, code="ITEM_NEEDS_CONFIRMATION", line_no=n,
-                                message=f"Suggested {ml.item_code} ({ml.match_score:.0f}% match), please confirm"))
-        if ml.item_code and not ml.uom:
-            issues.append(Issue(severity=Severity.ERROR, code="UOM_MISSING", line_no=n,
-                                message=f"No UOM for {ml.item_code}"))
+                                message=_suggestion_text(ml)))
     return issues
+
+
+def _suggestion_text(ml: MappedLine) -> str:
+    score = f" ({ml.match_score:.0f}% match)" if ml.match_score and ml.match_score < 100 else ""
+    others = f"; other candidates: {', '.join(ml.alternatives)}" if ml.alternatives else ""
+    return f"Suggested {ml.item_code}{score}{others}. Please confirm"
 
 
 def check_duplicate(customer_key: str | None, document_no: str,

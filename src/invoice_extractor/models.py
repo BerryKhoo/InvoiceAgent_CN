@@ -39,8 +39,8 @@ class ExtractedReturn(BaseModel):
 
 
 class MatchSource(str, Enum):
-    CODE = "code"            # mapping table, by customer product code or our article code
-    NAME = "name"            # mapping table, exact (normalised) description
+    CODE = "code"            # by customer product code or our article code
+    NAME = "name"            # by exact (normalised) description
     SUGGESTED = "suggested"  # fuzzy suggestion only; needs human confirmation
     MANUAL = "manual"        # entered by reviewer
     NONE = "none"            # not mapped
@@ -49,9 +49,9 @@ class MatchSource(str, Enum):
 class MappedLine(BaseModel):
     source: ExtractedLine
     item_code: str | None = None     # our AutoCount item code
-    uom: str | None = None           # our AutoCount UOM
     match: MatchSource = MatchSource.NONE
     match_score: float | None = None
+    alternatives: list[str] = []     # other candidate item codes, for the reviewer
 
     @property
     def quantity(self) -> Decimal:

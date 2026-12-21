@@ -28,8 +28,8 @@ def test_layout_matches_template():
     assert ws["B6"].value == "RETURN REQUEST"
     assert ws["B8"].value.date() == date(2027, 1, 1)
     assert [c.value for c in ws[10]] == ["ItemCode", "UOM", "Qty"]
-    assert [c.value for c in ws[11]] == ["10 001", "BOX", 1]
-    assert [c.value for c in ws[12]] == ["10 002", "BOX", 3]
+    assert [c.value for c in ws[11]] == ["10 001", None, 1]   # UOM blank for now
+    assert [c.value for c in ws[12]] == ["10 002", None, 3]
 
 
 def test_errors_block_export():

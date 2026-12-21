@@ -9,3 +9,5 @@ output/
 data/samples/*
 !data/samples/.gitkeep
 data/templates/*.xlsx
+data/*.xlsx
+data/*.csv
