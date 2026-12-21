@@ -48,14 +48,14 @@ def user_picker() -> str | None:
     """'Your name' in the sidebar; kept for the whole browser session."""
     with st.sidebar:
         if settings.users:
-            options = list(settings.users)
-            current = st.session_state.get("user")
-            name = st.selectbox("Your name", options, index=options.index(current) if current in options else None,
-                                placeholder="Choose your name")
+            name = st.selectbox("Your name", list(settings.users), index=None,
+                                placeholder="Choose your name", key="user_choice")
         else:
-            name = st.text_input("Your name", value=st.session_state.get("user", "")).strip() or None
-    st.session_state.user = name
-    return name
+            name = (st.text_input("Your name", placeholder="Type your name", key="user_typed") or "").strip()
+        if not name:
+            st.warning("Please " + ("choose" if settings.users else "type") + " your name to start.")
+    st.session_state.user = name or None
+    return st.session_state.user
 
 
 def show_return(p: ProcessedReturn) -> None:
