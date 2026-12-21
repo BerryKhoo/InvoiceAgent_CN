@@ -19,8 +19,8 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 |---|---|
 | DocNo | customer's goods return / GRN number from the PDF |
 | Date | today |
-| DebtorCode | **blank**: AutoCount fills it in |
-| BranchCode | our branch code from the "CUSTOMER Mapping" sheet; **blank** if not found (warning only) |
+| DebtorCode | **NewCode** of the matched branch row ("CUSTOMER Mapping" sheet); blank if no branch found |
+| BranchCode | **Branch Code** of that row; **blank** if not found (warning only) |
 | Description | `RETURN REQUEST` |
 | CollectBefore | today + 14 days |
 | Lines: ItemCode, UOM, Qty | our item code from the mapping; **UOM blank for now**; qty as on the PDF (× kit multiplier for cartons/bundles) |
@@ -50,12 +50,13 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
   Optional alternative: a read-only DB login (`BEACON_DB_URL`, docs/beacon-readonly-login.md).
   Confirmed name matches: not stored yet (comes with review-screen editing).
 - **Branch codes** (`branches.py`): sheet **"CUSTOMER Mapping"** of the same `MAPPING_XLSX`
-  (header row 1; columns Group, BO Alternative Code, StoreCode, Branch Code). Each customer
+  (header row 1; columns Group, BO Alternative Code, StoreCode, NewCode, Branch Code). Each customer
   lists its `branch_groups` and `branch_match_by`: AEON by the store number in "Received From"
   (only AEON/WELLNESS rows: numbers repeat across customers); Trendcell and TFP by the branch
   part of the printed name (after ')' or '@', spaces/punctuation ignored); Beacon Mart none.
   Only an exact, unambiguous match fills BranchCode; otherwise blank + BRANCH_NOT_FOUND warning
-  naming the closest store. Never fill a fuzzy guess. DebtorCode stays blank for now.
+  naming the closest store. Never fill a fuzzy guess. DebtorCode = that row's NewCode; if NewCode
+  is empty, the branch code before its last '-' (DEBTOR_CODE_CHECK warning, also when they disagree).
 
 ## Rules
 

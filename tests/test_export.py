@@ -38,9 +38,8 @@ def test_errors_block_export():
         build_workbook(p)
 
 
-def test_branch_code_filled_when_found():
+def test_debtor_and_branch_code_filled_when_found():
     p = processed()
-    p.branch_code = "XX 001-002"
+    p.debtor_code, p.branch_code = "XX 001", "XX 001-002"
     ws = load_workbook(BytesIO(build_workbook(p, today=date(2026, 12, 18)))).active
-    assert ws["B7"].value == "XX 001-002"
-    assert ws["B5"].value is None              # DebtorCode still left to AutoCount
+    assert (ws["B5"].value, ws["B7"].value) == ("XX 001", "XX 001-002")

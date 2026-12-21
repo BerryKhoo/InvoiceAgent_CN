@@ -35,7 +35,7 @@ def process_pdf(file_name: str, pdf_bytes: bytes, svc: Services) -> list[Process
 def _process_one(ex: ExtractedReturn, svc: Services, already: list[ProcessedReturn]) -> ProcessedReturn:
     customer = svc.identify_customer(ex.customer_name)
     issues = check_extraction(ex)
-    branch_code = None
+    branch_code = debtor_code = None
     if customer is None:
         lines = []
         issues.append(Issue(severity=Severity.ERROR, code="CUSTOMER_UNKNOWN",
@@ -52,8 +52,8 @@ def _process_one(ex: ExtractedReturn, svc: Services, already: list[ProcessedRetu
 
         if svc.branches is not None:
             found = svc.branches.find(customer, ex.branch_name)
-            branch_code = found.branch_code
+            branch_code, debtor_code = found.branch_code, found.debtor_code
             issues += check_branch(found)
 
     return ProcessedReturn(pdf_sha256="", file_name="", customer_key=customer.key if customer else None,
-                           branch_code=branch_code, extracted=ex, lines=lines, issues=issues)
+                           branch_code=branch_code, debtor_code=debtor_code, extracted=ex, lines=lines, issues=issues)

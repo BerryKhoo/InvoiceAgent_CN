@@ -42,6 +42,7 @@ table = [{
     "By": shown(r.processed_by),
     "Customer": r.customer_key or "",
     "Branch": r.branch_name or "",
+    "Debtor code": r.debtor_code or "",
     "Branch code": r.branch_code or "",
     "Document no.": r.document_no,
     "Lines": r.line_count,
