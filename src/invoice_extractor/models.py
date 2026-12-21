@@ -6,11 +6,34 @@ one into an AutoCount "Return Request" import file (one Excel per return).
 ExtractedReturn is also the schema Claude must fill (structured outputs), so keep
 field descriptions clear: they are part of the instructions the model sees.
 """
+import re
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import Enum
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
+
+
+def _parse_number(v: object) -> object:
+    """Accept numbers as printed: '4,305.00', 'RM 12.50', ' 3.000 '. '-' or '' mean no value."""
+    if isinstance(v, str):
+        s = re.sub(r"(?i)\b(RM|MYR)\b", "", v).replace(",", "").replace(" ", "").strip()
+        if s in ("", "-"):
+            return None
+        if s.startswith("(") and s.endswith(")"):   # accounting negative: (12.50)
+            s = "-" + s[1:-1]
+        try:
+            return Decimal(s)
+        except InvalidOperation:
+            return v  # let pydantic report it
+    return v
+
+
+# Numbers from the document. Claude may copy them with thousands separators.
+Number = Annotated[Decimal, BeforeValidator(_parse_number)]
+OptNumber = Annotated[Decimal | None, BeforeValidator(_parse_number)]
+_PLAIN = " Plain number without thousands separators or currency, e.g. 4305.00"
 
 
 class ExtractedLine(BaseModel):
@@ -21,9 +44,9 @@ class ExtractedLine(BaseModel):
         description="Our (the supplier's) article/item code if the document prints one, exactly as printed, else null")
     description: str = Field(description="Item description exactly as printed")
     uom: str | None = Field(description="Unit of measure exactly as printed, e.g. 1/UNIT, CTN, PCS")
-    quantity: Decimal = Field(description="Returned quantity")
-    unit_cost: Decimal | None = Field(default=None, description="Unit cost/price as printed, if any")
-    line_total: Decimal | None = Field(default=None, description="Line total amount as printed, if any")
+    quantity: Number = Field(description="Returned quantity." + _PLAIN)
+    unit_cost: OptNumber = Field(default=None, description="Unit cost/price as printed, if any." + _PLAIN)
+    line_total: OptNumber = Field(default=None, description="Line total amount as printed, if any." + _PLAIN)
 
 
 class ExtractedReturn(BaseModel):
@@ -34,8 +57,8 @@ class ExtractedReturn(BaseModel):
     supplier_code_on_doc: str | None = Field(
         description="The code the customer uses for us (the supplier) on this document, if printed")
     lines: list[ExtractedLine]
-    total_quantity: Decimal | None = Field(default=None, description="Total returned quantity as printed, if any")
-    total_amount: Decimal | None = Field(default=None, description="Grand total amount as printed, if any")
+    total_quantity: OptNumber = Field(default=None, description="Total returned quantity as printed, if any." + _PLAIN)
+    total_amount: OptNumber = Field(default=None, description="Grand total amount as printed, if any." + _PLAIN)
 
 
 class MatchSource(str, Enum):

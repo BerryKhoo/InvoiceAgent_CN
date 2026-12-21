@@ -3,6 +3,7 @@ import base64
 from pathlib import Path
 
 import anthropic
+import pydantic
 
 from .config import settings
 from .customers import CUSTOMERS
@@ -52,21 +53,27 @@ def _get_client() -> anthropic.Anthropic:
 
 def extract_return(pdf_bytes: bytes) -> ExtractedReturn:
     pdf_b64 = base64.standard_b64encode(pdf_bytes).decode("utf-8")
-    response = _get_client().messages.parse(
-        model=settings.claude_model,
-        max_tokens=16000,
-        system=SYSTEM,
-        output_config={"effort": "medium"},  # tune on the test set
-        messages=[{
-            "role": "user",
-            "content": [
-                {"type": "document",
-                 "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64}},
-                {"type": "text", "text": "Extract this goods return."},
-            ],
-        }],
-        output_format=ExtractedReturn,
-    )
+    try:
+        response = _get_client().messages.parse(
+            model=settings.claude_model,
+            max_tokens=16000,
+            system=SYSTEM,
+            output_config={"effort": "medium"},  # tune on the test set
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "document",
+                     "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64}},
+                    {"type": "text", "text": "Extract this goods return."},
+                ],
+            }],
+            output_format=ExtractedReturn,
+        )
+    except pydantic.ValidationError as e:
+        # Claude's reply had a value our schema couldn't read; report it for this file only.
+        problems = "; ".join(f"{'.'.join(str(x) for x in err['loc'])} = {err.get('input')!r}"
+                             for err in e.errors()[:5])
+        raise ExtractionError(f"Couldn't read some values in Claude's reply: {problems}") from e
     # TODO: add server-side refusal fallbacks (fallbacks="default") once the call shape is
     # confirmed with a real request; refusals are unlikely for these documents.
     if response.stop_reason == "refusal":

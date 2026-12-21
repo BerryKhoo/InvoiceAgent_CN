@@ -103,6 +103,8 @@ if extract:
             st.session_state.failed[up.name] = "Couldn't reach the Claude API. Check the internet connection or proxy."
         except anthropic.APIStatusError as e:
             st.session_state.failed[up.name] = f"Claude API error {e.status_code}: {e.message}"
+        except Exception as e:  # anything else: report it for this file and carry on with the rest
+            st.session_state.failed[up.name] = f"Unexpected error ({type(e).__name__}): {e}"
     bar.progress(1.0, text="Done")
 
 
