@@ -40,6 +40,8 @@ def test_only_an_export_makes_a_duplicate(tmp_path):
     reason = lg.already_exported("SAMPLE", "GR-0001")
     assert reason.startswith("was already exported on ") and reason.endswith(" by Ali")
     assert lg.already_exported("OTHER", "GR-0001") is None
+    shown = lg.already_exported("SAMPLE", "GR-0001", name_of=lambda u: u.upper() + " (display)")
+    assert "(display)" in shown
     (row,) = lg.search()
     assert (row.exports, row.last_exported_by) == (1, "Ali")
 

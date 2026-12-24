@@ -4,6 +4,7 @@ Stored in SQLite by default (one file, LOG_DB_URL / data/invoiceagent.db); any d
 SQLAlchemy supports works, e.g. SQL Server later. Tables are created on first use.
 Never point this at AutoCount's database.
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -121,9 +122,11 @@ class ProcessingLog:
 
     # ---- reading ----
 
-    def already_exported(self, customer_key: str, document_no: str) -> str | None:
+    def already_exported(self, customer_key: str, document_no: str,
+                         name_of: Callable[[str], str] = lambda username: username) -> str | None:
         """Why this return counts as a duplicate, or None. Only an earlier *export* counts:
-        extracting the same PDF again (e.g. after fixing the mapping) is fine."""
+        extracting the same PDF again (e.g. after fixing the mapping) is fine.
+        name_of turns the stored username into the name shown (the display name in the app)."""
         q = (select(export_event.c.exported_at, export_event.c.exported_by)
              .join(processed_return, processed_return.c.id == export_event.c.processed_return_id)
              .where(processed_return.c.customer_key == customer_key,
@@ -132,7 +135,7 @@ class ProcessingLog:
         with self.engine.connect() as c:
             row = c.execute(q).first()
         if row:
-            return f"was already exported on {row.exported_at:%d/%m/%Y %H:%M} by {row.exported_by}"
+            return f"was already exported on {row.exported_at:%d/%m/%Y %H:%M} by {name_of(row.exported_by)}"
         return None
 
     def search(self, date_from: date | None = None, date_to: date | None = None,

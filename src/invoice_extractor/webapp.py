@@ -59,6 +59,18 @@ def get_users() -> UserStore:
     return UserStore(get_log().engine)
 
 
+def display_name(username: str | None) -> str:
+    """The name to show for a username stored in the log (the username itself if unknown)."""
+    if not username:
+        return ""
+    try:
+        u = get_users().get(username)
+    except Exception:
+        log.exception("Looking up user %s failed", username)
+        u = None
+    return u.display_name if u else username
+
+
 def user_login() -> str | None:
     """'Username' in the sidebar. Only users created by the admin (scripts/manage_users.py) get in.
 

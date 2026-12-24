@@ -9,7 +9,8 @@ from invoice_extractor.export import build_workbook, build_zip, export_file_name
 from invoice_extractor.extraction import ExtractionError
 from invoice_extractor.models import Severity
 from invoice_extractor.pipeline import Services, process_pdf
-from invoice_extractor.webapp import get_branches, get_log, get_mapping, log, setup_problems, show_return
+from invoice_extractor.webapp import (display_name, get_branches, get_log, get_mapping, log, setup_problems,
+                                     show_return)
 
 st.title("Goods Return → RC Return Request")
 
@@ -41,7 +42,7 @@ def seen_before(customer_key: str, document_no: str) -> str | None:
     if any(p.customer_key == customer_key and p.extracted.document_no == document_no
            for p in st.session_state.processed):
         return "was already extracted in this session"
-    return plog.already_exported(customer_key, document_no)
+    return plog.already_exported(customer_key, document_no, name_of=display_name)
 
 
 def record_export(ids: list[int], how: str) -> None:
