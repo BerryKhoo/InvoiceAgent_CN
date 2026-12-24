@@ -4,7 +4,7 @@ from helpers import line
 from openpyxl import Workbook
 
 from invoice_extractor import extraction
-from invoice_extractor.branches import BranchDirectory, branch_key, store_number
+from invoice_extractor.branches import BranchDirectory, branch_words, store_number
 from invoice_extractor.mapping import Customer
 from invoice_extractor.models import ExtractedReturn
 from invoice_extractor.pipeline import Services, process_pdf
@@ -45,10 +45,10 @@ def directory(tmp_path):
 
 
 def test_branch_key_and_store_number():
-    assert branch_key("SAMPLE MART SDN BHD(000001-X)NORTHGATE") == "NORTHGATE"
-    assert branch_key("SAMPLE MART SDN BHD(000001-X) - 2 HILLSIDE") == "2HILLSIDE"
-    assert branch_key("SAMPLE MART SDN BHD @ RIVER PARK") == "RIVERPARK"
-    assert branch_key("2 Hillside") == "2HILLSIDE"
+    assert branch_words("SAMPLE MART SDN BHD(000001-X)NORTHGATE", BY_NAME) == ["NORTHGATE"]
+    assert branch_words("SAMPLE MART SDN BHD(000001-X) - 2 HILLSIDE", BY_NAME) == ["2", "HILLSIDE"]
+    assert branch_words("SAMPLE MART SDN BHD @ RIVER PARK", BY_NAME) == ["RIVER", "PARK"]
+    assert branch_words("Sample Mart - 2 Hillside", BY_NAME) == ["2", "HILLSIDE"]   # own name words dropped
     assert store_number("STORE 01234 EF") == "1234"
     assert store_number("EASTFIELD") is None
 
@@ -152,3 +152,72 @@ def test_pipeline_fills_debtor_code_and_warns_on_fallback(monkeypatch, directory
     p = _run(monkeypatch, directory, "RIVER PARK")
     assert p.debtor_code == "XX 001" and not p.has_errors
     assert [i.code for i in p.issues] == ["DEBTOR_CODE_CHECK"]
+
+
+
+# ---- a customer with its own branch sheet and one debtor code (like Beacon Mart) ----
+
+ONE_DEBTOR = Customer("CHAIN", "Chain Mart", aliases=["CHAIN MART"],
+                      branch_groups=["CHAIN"], branch_match_by="name", fixed_debtor_code="ZZ 900")
+
+
+@pytest.fixture
+def chain(tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Branch"
+    ws.append(["OutletCode", "CodeName", "OutletName", "RCBranch"])
+    for row in [("A", None, "CHAIN MART - HILLTOP", "ZZ 900-001"),
+                ("B", None, "CHAIN MART - LAKESIDE", "ZZ 900-002"),
+                ("C", None, "CHAIN MART - LAKESIDE GARDENS", "ZZ 900-003"),
+                ("D", None, "CHAIN MART - OLD TOWN, NORTH", "ZZ 900-004"),
+                ("E", None, "CHAIN MART - NO CODE YET", None)]:
+        ws.append(list(row))
+    path = tmp_path / "chain.xlsx"
+    wb.save(path)
+    return BranchDirectory(BranchDirectory.load_sheet(path, "Branch", "OutletName", "RCBranch",
+                                                      group="CHAIN", label="Chain Branch sheet"))
+
+
+def test_branch_sheet_loads_rows_with_a_code(chain):
+    assert [b.branch_code for b in chain.branches] == ["ZZ 900-001", "ZZ 900-002", "ZZ 900-003", "ZZ 900-004"]
+
+
+def test_exact_name_ignoring_own_name_and_punctuation(chain):
+    m = chain.find(ONE_DEBTOR, "CHAIN MART HILLTOP")
+    assert (m.branch_code, m.debtor_code, m.match_note) == ("ZZ 900-001", "ZZ 900", None)
+    assert chain.find(ONE_DEBTOR, "Chain Mart Old Town North").branch_code == "ZZ 900-004"
+
+
+def test_partial_name_match_fills_and_warns(chain):
+    m = chain.find(ONE_DEBTOR, "CHAIN MART HILLTOP TAMAN INDAH")     # sheet says just HILLTOP
+    assert m.branch_code == "ZZ 900-001" and "part of the name" in m.match_note
+
+
+def test_partial_match_prefers_the_most_specific_name(chain):
+    assert chain.find(ONE_DEBTOR, "CHAIN MART LAKESIDE GARDENS JAYA").branch_code == "ZZ 900-003"
+    assert chain.find(ONE_DEBTOR, "CHAIN MART LAKESIDE JAYA").branch_code == "ZZ 900-002"
+
+
+def test_fixed_debtor_code_even_when_branch_not_found(chain):
+    m = chain.find(ONE_DEBTOR, "CHAIN MART HILTOP")                  # typo: never guessed
+    assert (m.branch_code, m.debtor_code) == (None, "ZZ 900")
+    assert "not found in Chain Branch sheet" in m.problem and "HILLTOP" in m.problem
+
+
+def test_pipeline_partial_match_and_not_found_warnings(monkeypatch, chain):
+    from helpers import REPO
+    def run(branch):
+        ret = ExtractedReturn(customer_name="CHAIN MART SDN BHD", branch_name=branch, document_no="GR-9",
+                              return_date=None, supplier_code_on_doc=None, lines=[line(1, "111", "x", "1")])
+        monkeypatch.setattr(extraction, "extract_returns",
+                            lambda pdf: extraction.ExtractionResult(returns=[ret], model="m"))
+        (p,) = process_pdf("a.pdf", b"%PDF", Services(mapping=REPO, is_duplicate=lambda k, d: None,
+                                                       branches=chain, identify_customer=lambda n: ONE_DEBTOR))
+        return p
+    p = run("CHAIN MART HILLTOP TAMAN INDAH")
+    assert (p.debtor_code, p.branch_code, [i.code for i in p.issues]) == ("ZZ 900", "ZZ 900-001",
+                                                                           ["BRANCH_PARTIAL_MATCH"])
+    p = run("CHAIN MART NOWHERE")
+    assert (p.debtor_code, p.branch_code) == ("ZZ 900", None)
+    assert p.issues[0].code == "BRANCH_NOT_FOUND" and p.issues[0].message.endswith("BranchCode left blank.")

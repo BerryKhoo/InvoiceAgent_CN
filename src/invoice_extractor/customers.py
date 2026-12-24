@@ -41,6 +41,8 @@ CUSTOMERS: list[Customer] = [
     Customer(
         key="BEACON", name="Beacon Mart Sdn Bhd",
         aliases=["BEACON MART"], match_by="name",
+        # Branches: "Branch" sheet of BEACON_XLSX (OutletName -> RCBranch), see branches.py
+        branch_groups=["BEACON"], branch_match_by="name", fixed_debtor_code="RO 003",
         layout_notes="There are no item codes; customer_product_code is null. The branch is after 'BRANCH :'.",
     ),
 ]

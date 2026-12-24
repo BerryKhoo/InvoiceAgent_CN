@@ -19,8 +19,8 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
 |---|---|
 | DocNo | customer's goods return / GRN number from the PDF |
 | Date | today |
-| DebtorCode | **NewCode** of the matched branch row ("CUSTOMER Mapping" sheet); blank if no branch found |
-| BranchCode | **Branch Code** of that row; **blank** if not found (warning only) |
+| DebtorCode | **NewCode** of the matched branch row ("CUSTOMER Mapping" sheet); Beacon Mart always `RO 003`; blank if no branch found |
+| BranchCode | **Branch Code** of that row (Beacon: **RCBranch** from its Branch sheet); **blank** if not found (warning only) |
 | Description | `RETURN REQUEST` |
 | CollectBefore | today + 14 days |
 | Lines: ItemCode, UOM, Qty | our item code from the mapping; **UOM blank for now**; qty as on the PDF (× kit multiplier for cartons/bundles) |
@@ -53,9 +53,13 @@ See `src/invoice_extractor/export.py` for the exact cell layout. In short:
   (header row 1; columns Group, BO Alternative Code, StoreCode, NewCode, Branch Code). Each customer
   lists its `branch_groups` and `branch_match_by`: AEON by the store number in "Received From"
   (only AEON/WELLNESS rows: numbers repeat across customers); Trendcell and TFP by the branch
-  part of the printed name (after ')' or '@', spaces/punctuation ignored); Beacon Mart none.
-  Only an exact, unambiguous match fills BranchCode; otherwise blank + BRANCH_NOT_FOUND warning
-  naming the closest store. Never fill a fuzzy guess. DebtorCode = that row's NewCode; if NewCode
+  part of the printed name (after ')' or '@', spaces/punctuation and the customer's own name words
+  ignored). Beacon Mart: `BEACON_XLSX` sheet **"Branch"**, OutletName → RCBranch (loaded as group
+  BEACON), by name; DebtorCode fixed `RO 003` (`Customer.fixed_debtor_code`), even if no branch.
+  Exact match fills BranchCode. Fallback: a sheet name whose words ALL appear in the printed branch
+  (longest wins; e.g. "BEACON MART - YULEK" for "BEACON MART YULEK TAMAN CHERAS") fills it with a
+  BRANCH_PARTIAL_MATCH warning. Otherwise blank + BRANCH_NOT_FOUND warning naming the closest
+  store. Never fill a fuzzy guess (typos, other spellings). DebtorCode = that row's NewCode; if NewCode
   is empty, the branch code before its last '-' (DEBTOR_CODE_CHECK warning, also when they disagree).
   The AutoCount web import needs DebtorCode (confirmed by the user after a revert and re-test).
 
@@ -93,7 +97,7 @@ src/invoice_extractor/
   mapping.py     customer item -> our item code (by code or by name)
   mapping_excel.py  loads the product mapping workbook
   name_lists.py  optional: name list from a read-only database
-  branches.py    customer's store -> our branch code (CUSTOMER Mapping sheet)
+  branches.py    customer's store -> our branch + debtor code (CUSTOMER Mapping; Beacon Branch sheet)
   services.py    builds the mapping and branch list from settings
   validation.py  qty × cost, totals, mapping, duplicate checks
   export.py      AutoCount Return Request Excel (one per return; zip for many)

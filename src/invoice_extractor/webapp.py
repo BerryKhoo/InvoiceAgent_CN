@@ -41,12 +41,12 @@ def get_mapping():
 
 
 @st.cache_resource(show_spinner="Loading the branch list…")
-def _branches(mapping_mtime: float):
+def _branches(mapping_mtime: float, beacon_mtime: float):
     return build_branches()
 
 
 def get_branches():
-    return _branches(_mtime(settings.mapping_xlsx))
+    return _branches(_mtime(settings.mapping_xlsx), _mtime(settings.beacon_xlsx))
 
 
 @st.cache_resource

@@ -35,6 +35,7 @@ class Customer:
     # Branch code lookup in the "CUSTOMER Mapping" sheet (see branches.py)
     branch_groups: list[str] = field(default_factory=list)   # values in its Group column
     branch_match_by: Literal["store_code", "name"] | None = None   # None = leave BranchCode blank
+    fixed_debtor_code: str | None = None   # same DebtorCode for every branch, even if the branch isn't found
 
 
 @dataclass(frozen=True)

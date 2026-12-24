@@ -20,7 +20,11 @@ def build_mapping() -> ExcelMappingRepository:
 
 
 def build_branches() -> BranchDirectory:
-    """Branch codes from the "CUSTOMER Mapping" sheet of the same workbook."""
+    """Branch codes: "CUSTOMER Mapping" sheet of MAPPING_XLSX, plus Beacon's "Branch" sheet."""
     if not settings.mapping_xlsx:
         raise RuntimeError("MAPPING_XLSX is not set")
-    return BranchDirectory.from_excel(settings.mapping_xlsx)
+    directory = BranchDirectory.from_excel(settings.mapping_xlsx)
+    if settings.beacon_xlsx:
+        directory.add(BranchDirectory.load_sheet(settings.beacon_xlsx, "Branch", "OutletName", "RCBranch",
+                                                 group="BEACON", label="Beacon Branch sheet"))
+    return directory

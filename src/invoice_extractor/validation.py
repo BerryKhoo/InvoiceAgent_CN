@@ -74,11 +74,13 @@ def check_duplicate(customer_key: str | None, document_no: str,
 
 
 def check_branch(found) -> list[Issue]:
-    """Warnings only: a missing branch leaves BranchCode and DebtorCode blank (AutoCount fills them)."""
+    """Warnings only: a missing branch leaves BranchCode (and DebtorCode, unless fixed) blank."""
     issues = []
     if not found.branch_code and found.problem:
-        issues.append(Issue(severity=Severity.WARNING, code="BRANCH_NOT_FOUND",
-                            message=f"{found.problem}. BranchCode and DebtorCode left blank."))
+        blank = "BranchCode left blank" if found.debtor_code else "BranchCode and DebtorCode left blank"
+        issues.append(Issue(severity=Severity.WARNING, code="BRANCH_NOT_FOUND", message=f"{found.problem}. {blank}."))
+    if found.match_note:
+        issues.append(Issue(severity=Severity.WARNING, code="BRANCH_PARTIAL_MATCH", message=found.match_note))
     if found.debtor_note:
         issues.append(Issue(severity=Severity.WARNING, code="DEBTOR_CODE_CHECK", message=found.debtor_note))
     return issues
