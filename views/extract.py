@@ -117,6 +117,11 @@ if extract:
 
 # ---------- results ----------
 
+if not user:   # downloads must be logged under a username (duplicate check), so no results while signed out
+    if st.session_state.processed or st.session_state.failed:
+        st.info("Results are hidden while nobody is signed in. Type your username again to see and download them.")
+    st.stop()
+
 for name, reason in st.session_state.failed.items():
     st.error(f"**{name}**: {reason}")
 
